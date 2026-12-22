@@ -120,6 +120,9 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <header>
 <h1><input id="title" aria-label="Binder name" value="Box card binder" maxlength="50" autocomplete="off" spellcheck="false" readonly></h1>
 <button id="find">Find</button>
+<button id="vback" hidden>My binder</button>
+<button id="vsave" class="go" hidden>Save to Friends</button>
+<button id="frb">Friends<span id="frn" hidden></span></button>
 <button id="lab" class="ed" hidden>Customize</button>
 <button id="arr" class="ed" hidden aria-pressed="false">Rearrange</button>
 <button id="add" class="ed go" hidden>Add a card</button>
@@ -303,6 +306,31 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 <div class="row"><button id="dsave" class="go">Connect channel</button><button id="dcan" hidden>Cancel</button></div></div>
 <p class="err" id="derr" role="alert" hidden></p></section></details>
 </div></dialog>
+<style>
+#frn{background:var(--red);border-radius:99px;min-width:22px;padding:3px 7px;font-size:13px;line-height:1.2}
+#fr .in{padding:18px 20px 24px;display:grid;gap:26px}#fr section{display:grid;gap:12px}#fr h3{font-size:20px}#fr p{margin:0}#fr label{display:grid;gap:5px;font-weight:500}
+#fr [data-s]{display:grid;gap:12px}#fr [data-s][hidden]{display:none}#fr ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}#fr ul:empty{display:none}
+#fr li{display:flex;gap:8px;align-items:stretch}#fr li button:first-child{flex:1;justify-content:flex-start;text-align:left;padding:10px 14px;gap:14px}#fr li span{display:grid;gap:2px;overflow-wrap:anywhere}#fr li small{font-weight:400;font-size:14px;color:#c9ced6}
+#fr li i{flex:none;width:26px;height:34px;border-radius:2px 5px 5px 2px;background:var(--c);box-shadow:inset 3px 0 0 #0005,0 0 0 1px #ffffff40}#fr li em{font-style:normal;color:#ffb4ae;font-weight:600}
+#fr .chk{display:flex;gap:10px;align-items:center;min-height:44px}#fr .chk input{width:22px;height:22px;min-height:0;flex:none;accent-color:#d9302a}
+#fcode{font:700 24px/1.2 "Public Sans",sans-serif;letter-spacing:.06em;user-select:all;-webkit-user-select:all}
+@media(max-width:560px){header h1{flex:1 1 calc(100% - 140px)}header button{order:2}header #frb{order:1;flex:0 0 auto;padding:0 14px}}
+#fr form{display:flex;gap:8px}#fr form input{flex:1}
+</style>
+<dialog id="fr" class="sheet" aria-labelledby="frh"><div class="bar"><h2 id="frh">Friends</h2><button id="frx">Close</button></div><div class="in">
+<section aria-labelledby="fr1"><h3 id="fr1">Friends’ binders</h3><ul id="frl"></ul><p class="meta" id="fre">Add a friend with the link or code they send you. Their binder stays in this list.</p>
+<form id="fra"><input id="frc" aria-label="Friend’s link or code" placeholder="Link or code" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="go">Add</button></form>
+<p class="err" id="frerr" role="alert" hidden></p></section>
+<section aria-labelledby="fr2"><h3 id="fr2">Share your binder</h3>
+<div data-s="off"><p>Friends can flip through your binder and pick up the cards. They cannot change anything.</p><label>Your name, so friends know whose it is (optional)<input id="fs-name" maxlength="40" autocomplete="off"></label></div>
+<div data-s="on"><p>Your code</p><div id="fcode"></div><input id="flink" readonly aria-label="Link to your binder"><div class="row"><button id="fcopy" class="go">Copy link</button><button id="fcopy2">Copy code</button></div></div>
+<div data-s="opts"><div><label class="chk"><input type="checkbox" id="fs-photos">Include build photos</label><label class="chk"><input type="checkbox" id="fs-notes">Include notes</label></div>
+<p class="meta">Anyone with the link or code can look. Uploaded instructions and uncropped originals are never shared.</p></div>
+<div data-s="off"><div class="row"><button id="fgo" class="go">Share my binder</button></div></div>
+<p id="fst" role="status" hidden></p><div class="row" id="fclash" hidden><button id="fmine">Share this device’s binder instead</button></div>
+<div data-s="on"><div class="row"><button id="fstop">Stop sharing</button></div></div>
+<p class="err" id="fserr" role="alert" hidden></p></section>
+</div></dialog>
 <dialog id="mv" class="fullv" aria-labelledby="mvh"><div class="bar"><h2 id="mvh">Instructions</h2><button id="mo" aria-label="Zoom out">−</button><button id="mi" aria-label="Zoom in">+</button><button id="mc">Close</button></div><div id="pages" tabindex="0"></div></dialog>
 <dialog id="lb" class="fullv" aria-labelledby="lbh"><div class="bar"><h2 id="lbh">Build photos</h2><button id="lp">Previous</button><button id="ln">Next</button><button id="lc">Close</button></div><div id="lbs" tabindex="0"></div></dialog>
 <div id="toast" role="status" hidden></div>
@@ -312,7 +340,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 {
 const $=i=>document.getElementById(i), still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p)a in e?e[a]=p[a]:e.setAttribute(a,p[a]);e.append(...k);return e};
-const src=i=>/^(data:image|blob:)/.test(i)?i:window.localUrl(i);
+const src=i=>/^(data:image|blob:|https?:)/.test(i)?i:window.localUrl(i);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 let toastT;const toast=m=>{const t=$('toast');([...document.querySelectorAll('dialog[open]')].pop()||document.body).append(t);t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,5000)};
 const tween=(a,b,ms,f)=>new Promise(r=>{if(still){f(b);return r()}const s=performance.now();const g=n=>{const t=clamp((n-s)/ms,0,1),e=t<.5?4*t*t*t:1-((2-2*t)**3)/2;f(a+(b-a)*e);t<1?requestAnimationFrame(g):r()};requestAnimationFrame(g)});
@@ -340,8 +368,9 @@ let cfg={title:'Box card binder'},cfgOk=false;
     return 7*(1-Math.exp(-e/6))-2.4*sm+near*(n1(t/8)-.5)*5+near*(n1(t/19+40)-.5)*4+(n2(x/70+y/160,y/46-x/130)-.5)*9*Math.min(1,e/40)+(n2(x/28+7,y/70+3)-.5)*2.2},.42,'--puff');
   bake(500,40,(x,y)=>(n1(x/7)-.5)*4+(n1(x/17+90)-.5)*6+(n2(x/11,y/16)-.5)*2,.5,'--pleat')}
 let db=null,assets=null,loaded=false,cards=[],k=-1,spread=true,busy=false,dirty=false,arrange=false,pick=null,U=90,PW=0,PH=0;
-const slot=new Map();
-const place=()=>{slot.clear();const late=[];for(const c of [...cards].sort((a,b)=>(a.created||0)-(b.created||0))){const p=Number.isInteger(c.pos)&&c.pos>=0&&c.pos<9000?c.pos:-1;p<0||slot.has(p)?late.push(c):slot.set(p,c)}for(const c of late)slot.set(free(),c)};
+const slot=new Map(),MINE={cfg,cards:[],assets:null};let VIEW=null;
+const layout=list=>{const m=new Map(),late=[];for(const c of [...list].sort((a,b)=>(a.created||0)-(b.created||0))){const p=Number.isInteger(c.pos)&&c.pos>=0&&c.pos<9000?c.pos:-1;p<0||m.has(p)?late.push(c):m.set(p,c)}let i=0;for(const c of late){while(m.has(i))i++;m.set(i,c)}return m};
+const place=()=>{slot.clear();for(const[p,c]of layout(cards))slot.set(p,c)};
 const free=()=>{let i=0;while(slot.has(i))i++;return i};
 const pageCount=()=>{let n=Math.max(4,Math.floor(Math.max(-1,...slot.keys())/9)+2);return n+n%2};
 const maxK=()=>spread?pageCount()/2-1:pageCount()-1;
@@ -409,7 +438,7 @@ function render(){
   $('prev').textContent=k===0?'Close':'Back';$('prev').disabled=k<0;$('next').textContent=k<0?'Open':'Next';$('next').disabled=k>=maxK();
   hint()}
 function hint(){const h=$('hint');h.replaceChildren();
-  if(!loaded)return h.append(state);
+  if(VIEW)return viewHint(h);if(!loaded)return h.append(state);
   if(arrange)return h.append(pick!=null&&!ghost?'Now tap the pocket it should go in.':'Drag a card to a new pocket. Hold it at the edge to turn the page.');
   if(cards.length)return h.append(k<0?(cards.length===1?'1 kit inside. ':cards.length+' kits inside. ')+(assets?'Tap the cover to open it. Drag to turn it, pinch or scroll to zoom.':'Tap the cover to open it. Drag to turn it, pinch or scroll to zoom.'):'Tap a card to pick it up. Tap a page edge or swipe to turn the page. Drag the background to tilt the binder.');
   h.append(assets?k<0?'Open the binder to add your first card, drag to turn it around, or ':'Tap an empty pocket to add your first card, or ':'This binder is empty. You can ',el('button',{textContent:'try a sample card',onclick:()=>inspect(sample,$('hint'))}))}
@@ -496,7 +525,7 @@ function inspect(c,from){cur=c;moving=false;modeUI();const d=$('ins');if(!d.open
   if(from&&!still){const r=from.getBoundingClientRect(),v=$('view').getBoundingClientRect();S.x=r.x+r.width/2-(v.x+v.width/2);S.y=r.y+r.height/2-(v.y+v.height*.46);S.s=clamp(r.height/CH,.1,.6);S.w=-150;S.p=15;aim={...home(),w:-14,p:6}}
   draw();kick()}
 function details(){const c=cur;$('iname').textContent=c.name;$('imeta').textContent=[meta(c),c.series,c.done&&'Finished '+day(c.done)].filter(Boolean).join(', ');$('inotes').textContent=c.notes||'';
-  $('iedit').hidden=!assets||!!c.sample;$('ishare').onclick=()=>shareCard(c);const can=assets&&!c.sample,B=$('ibuild'),M=$('iman');B.replaceChildren();M.replaceChildren();
+  $('iedit').hidden=!assets||!!c.sample;$('ishare').hidden=!!VIEW;$('ishare').onclick=()=>shareCard(c);const can=assets&&!c.sample,B=$('ibuild'),M=$('iman');B.replaceChildren();M.replaceChildren();
   const ph=c.photos||[];
   if(ph.length){const gal=el('div',{className:'gal'},...ph.map((p,i)=>el('button',{onclick:()=>light(ph,i),'aria-label':`Open build photo ${i+1}`},el('img',{src:src(p),alt:`Finished build, photo ${i+1}`}))));B.append(gal);
     if(ph.length>1){const n=el('span',{textContent:`1 of ${ph.length}`}),at=()=>Math.round(gal.scrollLeft/(gal.clientWidth+8)),to=i=>gal.scrollTo({left:i*(gal.clientWidth+8),behavior:still?'auto':'smooth'});gal.onscroll=()=>n.textContent=`${at()+1} of ${ph.length}`;
@@ -752,7 +781,7 @@ let bk=null;const bkBusy=(b,t)=>{for(const i of['bks','bky','bkn','lok','lx'])$(
 const bkErr=e=>{$('lerr').textContent=e.message||'That did not work.';$('lerr').hidden=false;$('lerr').scrollIntoView({block:'nearest'})};
 $('bks').onclick=async()=>{$('lerr').hidden=true;if(!saver)return bkErr(new Error('Files cannot be saved in this window.'));try{const ids=[...new Set([...cards.flatMap(idsOf),...(cfg.cover?.id?[cfg.cover.id]:[])])],list=[],out=[];let n=0;
     for(const id of ids){bkBusy(true,`Packing ${++n} of ${ids.length}`);const q=await fetch(src(id));if(!q.ok)throw new Error('One of the photos could not be read, so no backup was made.');const b=await q.blob(),name='files/'+String(n).padStart(4,'0')+({'image/png':'.png','image/webp':'.webp','application/pdf':'.pdf'}[b.type]||'.jpg');list.push({id,name,type:b.type});out.push([name,b])}
-    const z=await zip([['backup.json',new Blob([JSON.stringify({app:'box-card-binder',v:1,binder:cfg,cards,files:list})])],...out]),d=new Date();
+    const z=await zip([['backup.json',new Blob([JSON.stringify({app:'box-card-binder',v:1,binder:cfg,cards,files:list,share:SHARE,friends:FR})])],...out]),d=new Date();
     await saver.save({filename:`Box card binder backup ${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.zip`,data:z});bkBusy(false,`Backup made with ${cards.length} ${cards.length===1?'card':'cards'}.`)}
   catch(e){bkBusy(false,'No backup was saved.');if(e.code!=='declined')bkErr(e)}};
 const okPub=p=>!p?null:/^[a-z0-9]{10}$/.test(p.id)&&/^[a-z0-9]{32}$/.test(p.key)?{id:p.id,key:p.key,n:+p.n||1,at:+p.at||0}:/^[a-z0-9-]{3,60}$/.test(p.slug||'')?{slug:p.slug,n:+p.n||1,at:+p.at||0}:null;
@@ -764,7 +793,7 @@ $('bky').onclick=async()=>{const{m,d}=bk,map=new Map(),files=new Map(d.files.map
       const doc={name,grade:str(c.grade,30),scale:str(c.scale,20),series:str(c.series,120),done:str(c.done,10),finish:['gloss','matte','holo'].includes(c.finish)?c.finish:'gloss',notes:str(c.notes,4000),link:okLink(c.link)?c.link:'',front,land:!!c.land,corner:cor(c),pub:okPub(c.pub),back:await need(c.back),frontO:await need(c.frontO),frontQ:flat(unflat(c.frontQ)),backO:await need(c.backO),backQ:flat(unflat(c.backQ)),photos:await all(c.photos),pages:await all(c.pages),pdf:await need(c.pdf),pdfName:str(c.pdfName,120)||null,pos,created:+c.created||Date.now()};
       const was=idsOf(old);await db.doc('cards/'+id).set(doc);cards=[...cards.filter(x=>x.id!==id),{id,...doc}];place();sweep(was)}
     const b=d.binder||{},cv=await need(b.cover?.id),l=b.label,next={title:str(b.title,50)||cfg.title,fabric:FABS[b.fabric]?b.fabric:'Charcoal',cover:cv?{id:cv,fit:b.cover.fit==='full'?'full':'frame'}:null,label:l?{a:str(l.a,40),b:str(l.b,60),pen:PENS.includes(l.pen)?l.pen:PENS[0],ink:(Array.isArray(l.ink)?l.ink:[]).filter(q=>typeof q?.d==='string'&&typeof q.c==='string').map(q=>({d:q.d,c:q.c}))}:null},was=cfg.cover?.id;
-    if(!next.label)delete next.label;await saveCfg(next);if(was)sweep([was]);bk=null;bkAsk(false);bkBusy(false,'Save your cards, photos and binder style in one file.');$('ld').close();toast(`Restored ${n} ${n===1?'card':'cards'}.`)}
+    if(!next.label)delete next.label;await saveCfg(next);if(was)sweep([was]);await restoreShares(d);bk=null;bkAsk(false);bkBusy(false,'Save your cards, photos and binder style in one file.');$('ld').close();toast(`Restored ${n} ${n===1?'card':'cards'}.`)}
   catch(x){bkBusy(false,'The restore stopped partway. Cards already added are kept, and you can run it again.');render();bkErr(x)}};
 
 /* ---------- share picture ---------- */
@@ -879,6 +908,94 @@ $('dpost').onclick=async()=>{const o=SH,c=o?.c,url=$('d-pick').value,to=$('d-pic
   catch(e){done();dErr(e.message||'The card could not be posted.')}};
 paintD();
 
+/* ---------- shared binders and friends ---------- */
+// Sharing puts a view-only copy of the binder online and keeps it current. The private key that allows changes stays on this device and in its backups.
+const okId=i=>/^[a-z0-9]{10}$/.test(i),okShare=s=>s&&okId(s.id)&&/^[a-z0-9]{32}$/.test(s.key)?{id:s.id,key:s.key,name:String(s.name||'').slice(0,40),photos:s.photos!==false,notes:!!s.notes,n:+s.n||0,sig:'',at:+s.at||0}:null;
+const okFriend=f=>f&&okId(f.id)?{id:f.id,title:String(f.title||'Box card binder').slice(0,50),name:String(f.name||'').slice(0,40),fabric:FABS[f.fabric]?f.fabric:'Charcoal',seen:(Array.isArray(f.seen)?f.seen:[]).filter(i=>typeof i==='string').slice(0,600),added:+f.added||Date.now()}:null;
+let SHARE=null,FR=[],syT=0,syBusy=false,syAgain=false,syMsg='',syClash=false,looks=new Map();
+const code=i=>i.slice(0,5)+'-'+i.slice(5),codeIn=t=>{t=t.trim().toLowerCase();const m=/(?:\/b\/|#b=)([a-z0-9]{10})(?![a-z0-9])/.exec(t);if(m)return m[1];t=t.replace(/[\s-]/g,'');return okId(t)?t:''};
+const once=path=>new Promise((r,j)=>{const u=db.doc(path).onSnapshot(s=>{r(s.exists?s.data():null);setTimeout(()=>u())},j)});
+let shareQ=Promise.resolve();const keepShare=p=>shareQ=shareQ.catch(()=>{}).then(async()=>{const s=await once('share/main');if(s)await db.doc('share/main').set({...s,...p})}); // one change at a time, so none is lost
+const shareLink=i=>LINKS+'/b/'+i,ago=t=>{const m=Math.round((Date.now()-t)/6e4),f=(n,w)=>`${n} ${w}${n===1?'':'s'} ago`;return m<2?'just now':m<60?f(m,'minute'):m<1440?f(Math.round(m/60),'hour'):f(Math.round(m/1440),'day')};
+
+// what friends may see. Only what is named here ever leaves the device.
+function bundle(o,lost){const files=new Map(),use=(id,max)=>{if(!id||lost.has(id))return null;files.set(id,max);return id},c=MINE.cfg,spots=[...layout(MINE.cards)].filter(([,x])=>x.front&&!lost.has(x.front)).sort((a,b)=>a[0]-b[0]);
+  const list=spots.map(([pos,x])=>({id:x.id,pos,name:x.name,grade:x.grade||'',scale:x.scale||'',series:x.series||'',done:x.done||'',finish:x.finish||'gloss',notes:o.notes?x.notes||'':'',link:okLink(x.link)?x.link:'',land:!!x.land,corner:cor(x),front:use(x.front,1056),back:use(x.back,1056),photos:o.photos?(x.photos||[]).slice(0,8).map(p=>use(p,1280)).filter(Boolean):[]}));
+  const cv=use(c.cover?.id,1000);return{files,doc:{title:c.title,name:o.name,fabric:c.fabric||'Charcoal',cover:cv?{id:cv,fit:c.cover.fit}:null,label:c.label||null,cards:list}}}
+const mark=t=>CRC(new TextEncoder().encode(t)).toString(36)+'-'+t.length.toString(36);
+async function small(id,max){const q=await fetch(src(id));if(!q.ok)throw 0;const b=await q.blob();if(b.type!=='image/png'||max!==1000)return toBlob(await raster(b,max),.8);
+  const u=URL.createObjectURL(b);try{const i=await load(u),z=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),c=el('canvas',{width:Math.round(i.naturalWidth*z),height:Math.round(i.naturalHeight*z)});c.getContext('2d').drawImage(i,0,0,c.width,c.height);const p=await new Promise(y=>c.toBlob(y,'image/png'));return p&&p.size<19e5?p:toBlob(await raster(b,max),.8)}finally{URL.revokeObjectURL(u)}} // see-through covers stay see-through
+async function preview(doc){const W=1200,H=630,cv=el('canvas',{width:W,height:H}),x=cv.getContext('2d'),bg=await roomImg().catch(()=>null);await document.fonts.load('700 60px "Public Sans"').catch(()=>{});x.fillStyle='#3b2016';x.fillRect(0,0,W,H);x.imageSmoothingQuality='high';if(bg)x.drawImage(bg,0,0,W,H);x.fillStyle='#140b0a99';x.fillRect(0,0,W,H);
+  const pick=doc.cards.slice(0,5),n=pick.length;for(let i=0;i<n;i++){const c=pick[i],u=URL.createObjectURL(await(await fetch(src(c.front))).blob());try{const m=await load(u),h=c.land?250:360,w=c.land?h*88/63:h*63/88,t=i-(n-1)/2;x.save();x.translate(W/2+t*205,245+Math.abs(t)*16);x.rotate(t*.075);x.shadowColor='#000000b0';x.shadowBlur=26;x.shadowOffsetY=12;x.beginPath();x.roundRect(-w/2,-h/2,w,h,Math.min(w,h)*c.corner);x.fill();x.shadowColor='transparent';x.clip();x.drawImage(m,-w/2,-h/2,w,h);x.restore()}finally{URL.revokeObjectURL(u)}}
+  x.textAlign='center';x.fillStyle='#fff';let z=66;while(z>34&&(x.font=`700 ${z}px ${SF}`,x.measureText(doc.title).width>W-120))z-=2;x.fillText(doc.title,W/2,532);x.fillStyle='#f3e4d3';x.font=`500 32px ${SF}`;x.fillText([doc.name,`${doc.cards.length} ${doc.cards.length===1?'card':'cards'}`].filter(Boolean).join('   '),W/2,584,W-120);return toBlob(cv,.85)}
+
+const soon=(ms=3000)=>{if(!SHARE||syClash)return;clearTimeout(syT);syT=setTimeout(()=>sync(),ms)};
+const say=t=>{syMsg=t;paintShare2()};
+async function sync(force){if(!SHARE||!db||!loaded||!cfgOk||!LINKS)return;if(syBusy){syAgain=true;return}syBusy=true;syAgain=false;let retry=0;
+  const job=async()=>{const s=await once('share/main');if(!s){SHARE=null;return}
+    const lost=new Set(),key=s.key,U='/api/binders/'+s.id;let b=bundle(s,lost),sig=mark(JSON.stringify(b.doc));if(sig===s.sig&&!force)return say('');
+    if(!s.n)say('Getting your binder ready');else say('Updating');
+    const at=await service('GET',U+'/files',null,key);if(at.n!==s.n&&!force){syClash=true;return say('This binder was also updated from another device, so this one has stopped sharing its changes.')}
+    const have=new Set(at.files),todo=[...b.files].filter(([f])=>!have.has(f));let n=0;
+    const send=async(name,blob)=>{for(let t=0;;t++)try{return await service('PUT',U+'/files/'+name,blob,key)}catch(e){if(e.status!==429||t>3||/tomorrow/.test(e.message))throw e;await new Promise(r=>setTimeout(r,15000))}};
+    const lane=async()=>{for(let t;t=todo.shift();){const[f,max]=t;let p;try{p=await small(f,max)}catch{lost.add(f);continue}await send(f,p);n++;if(b.files.size>1)say(`${s.n?'Updating':'Sharing'} photo ${n} of ${n+todo.length}`)}};
+    await Promise.all([lane(),lane(),lane()]);if(lost.size)b=bundle(s,lost);
+    const top=JSON.stringify([b.doc.title,b.doc.name,b.doc.cards.length,b.doc.cards.slice(0,5).map(c=>[c.front,c.corner])]),pv='p'+mark(top);if(!have.has(pv))await send(pv,await preview(b.doc));
+    const done=await service('PUT',U,JSON.stringify({base:force?at.n:s.n,binder:{...b.doc,preview:pv}}),key);const now=await once('share/main');if(now?.id===s.id){SHARE={...SHARE,...now,n:done.n,at:done.at,sig};await keepShare({n:done.n,at:done.at,sig})}syClash=false;say('')};
+  try{navigator.locks?await navigator.locks.request('binder-share',job):await job()}
+  catch(e){if(e.status===404){await db.doc('share/main').delete();SHARE=null;say('');toast('Your shared binder is no longer online. Share it again to get a new link.')}
+    else if(e.status===409){syClash=true;say('This binder was also updated from another device, so this one has stopped sharing its changes.')}
+    else{const off=navigator.onLine===false||!e.status;say(off?'Waiting for a connection. Changes will be shared when you are back online.':(e.message||'The shared copy could not be updated.')+(e.status===413||e.status===507?'':' It will try again soon.'));if(e.status!==413&&e.status!==507)retry=off?6e4:3e5}}
+  finally{syBusy=false;if(syAgain)soon(500);else if(retry)soon(retry);paintShare2()}}
+addEventListener('online',()=>soon(500));
+
+const frErr=(i,t)=>{$(i).textContent=t||'';$(i).hidden=!t};
+function paintShare2(){if(!$('fr').open)return;const on=!!SHARE,up=on&&SHARE.n>0;for(const d of $('fr').querySelectorAll('[data-s]'))d.hidden=d.dataset.s==='opts'?false:(d.dataset.s==='on')!==on;
+  if(on){$('fcode').textContent=code(SHARE.id);$('flink').value=shareLink(SHARE.id);$('fcopy').disabled=$('fcopy2').disabled=!up;$('fs-photos').checked=SHARE.photos;$('fs-notes').checked=SHARE.notes}
+  const t=syMsg||(up?`Up to date. Changes you make are shared automatically. Last updated ${ago(SHARE.at)}.`:'');$('fst').textContent=t;$('fst').hidden=!t||!on;$('fclash').hidden=!syClash||!on}
+function paintFriends(){$('frl').replaceChildren(...FR.map(f=>{const l=looks.get(f.id),fresh=l?.ids?l.ids.filter(i=>!f.seen.includes(i)).length:0,sub=l?.gone?'Not shared any more':l?.ids?[`${l.ids.length} ${l.ids.length===1?'card':'cards'}`,'updated '+ago(l.at)].join(', '):l?.off?'Could not check just now':'Checking',i=el('i');i.style.setProperty('--c',FABS[f.fabric]||FABS.Charcoal);
+    const go=el('button',{disabled:!!l?.gone,onclick:()=>{$('fr').close();goBinder(f.id)}},i,el('span',{},f.name?`${f.name}: ${f.title}`:f.title,el('small',{},sub,...(fresh?[', ',el('em',{textContent:`${fresh} new`})]:[])))),x=el('button',{textContent:'Remove'});x.setAttribute('aria-label','Remove '+(f.name||f.title));let sure=0;x.onclick=()=>{if(!sure){x.textContent='Sure?';sure=setTimeout(()=>{sure=0;x.textContent='Remove'},4000);return}clearTimeout(sure);db.doc('friends/'+f.id).delete()};return el('li',{},go,x)}));
+  $('fre').hidden=!!FR.length;const n=FR.reduce((a,f)=>a+(looks.get(f.id)?.ids||[]).filter(i=>!f.seen.includes(i)).length,0);$('frn').textContent=n>99?'99+':n;$('frn').hidden=!n;$('frb').setAttribute('aria-label',n?`Friends, ${n} new ${n===1?'card':'cards'}`:'Friends')}
+let lookT=0;async function lookAll(){if(!FR.length||!LINKS||Date.now()-lookT<3e4)return;lookT=Date.now();await Promise.all(FR.map(async f=>{try{const l=await service('GET',`/api/binders/${f.id}?brief=1`);looks.set(f.id,l);const v=okFriend({...f,title:l.title,name:l.name,fabric:l.fabric});if(v.title!==f.title||v.name!==f.name||v.fabric!==f.fabric)await db.doc('friends/'+f.id).update({title:v.title,name:v.name,fabric:v.fabric})}catch(e){looks.set(f.id,e.status===404?{gone:true}:{off:true})}}));paintFriends()}
+$('frb').onclick=()=>{frErr('frerr');frErr('fserr');$('frc').value='';if(!SHARE){$('fs-name').value='';$('fs-photos').checked=true;$('fs-notes').checked=false}$('fr').showModal();$('fr').scrollTop=0;paintFriends();paintShare2();lookAll()};
+$('frx').onclick=()=>$('fr').close();
+$('fra').onsubmit=async e=>{e.preventDefault();frErr('frerr');if(!db)return frErr('frerr','This browser is blocking storage, so friends cannot be saved.');const id=codeIn($('frc').value);if(!id)return frErr('frerr','That is not a binder link or code. A code looks like abcde-fg234.');if(id===SHARE?.id)return frErr('frerr','That is your own code. Send it to a friend.');
+  const b=$('fra').querySelector('button');b.disabled=true;try{const l=await service('GET',`/api/binders/${id}?brief=1`);await befriend(id,l,FR.find(f=>f.id===id)?.seen||[]);$('fr').close();goBinder(id)}catch(x){frErr('frerr',x.status===404?'No binder is shared under that code. Check it, or ask for a new one.':x.message)}b.disabled=false};
+const befriend=(id,l,seen)=>{const f=okFriend({id,title:l.title,name:l.name,fabric:l.fabric,seen,added:FR.find(q=>q.id===id)?.added});FR=[...FR.filter(q=>q.id!==id),f].sort((a,b)=>a.added-b.added);paintFriends();return db.doc('friends/'+id).set(f)};
+$('fgo').onclick=async()=>{frErr('fserr');if(!db||!loaded)return frErr('fserr','Your cards are still loading. Try again in a moment.');if(!MINE.cards.length)return frErr('fserr','Add a card first, so there is something to see.');const b=$('fgo');b.disabled=true;b.textContent='Starting';
+  try{const r=await service('POST','/api/binders'),s=okShare({id:r.id,key:r.key,name:$('fs-name').value.trim(),photos:$('fs-photos').checked,notes:$('fs-notes').checked});await db.doc('share/main').set(s);SHARE=s;syClash=false;paintShare2();sync()}catch(e){frErr('fserr',e.message)}b.disabled=false;b.textContent='Share my binder'};
+for(const o of['photos','notes'])$('fs-'+o).onchange=async e=>{if(!SHARE)return;SHARE={...SHARE,[o]:e.target.checked};await keepShare({[o]:e.target.checked});soon(300)};
+const copyIt=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch{$('flink').select();toast('Copying is blocked here. Press and hold the code or link to copy it.')}};
+$('fcopy').onclick=()=>copyIt(shareLink(SHARE.id),'Link copied. Send it to a friend.');$('fcopy2').onclick=()=>copyIt(code(SHARE.id),'Code copied. Friends add it under Friends.');$('fmine').onclick=()=>{syClash=false;sync(true)};
+let stT=0;$('fstop').onclick=async()=>{const b=$('fstop');if(!stT){b.textContent='Stop for everyone?';stT=setTimeout(()=>{stT=0;b.textContent='Stop sharing'},4000);return}clearTimeout(stT);stT=0;b.disabled=true;b.textContent='Stopping';frErr('fserr');clearTimeout(syT);
+  try{try{await service('DELETE','/api/binders/'+SHARE.id,null,SHARE.key)}catch(e){if(e.status!==404)throw e}await db.doc('share/main').delete();SHARE=null;syMsg='';syClash=false;toast('Your binder is not shared any more.')}catch(e){frErr('fserr','Sharing was not stopped. '+e.message)}b.disabled=false;b.textContent='Stop sharing';paintShare2()};
+
+// looking at a friend's binder: the same binder, with nothing to edit
+const goBinder=id=>{if(location.hash==='#b='+id)route();else location.hash='b='+id};
+const edBtns=()=>{for(const b of document.querySelectorAll('header .ed'))b.hidden=!assets;$('vback').hidden=!VIEW;$('vsave').hidden=!db||!VIEW||!VIEW.n||VIEW.id===SHARE?.id||FR.some(f=>f.id===VIEW.id)};
+const putAway=()=>{for(const d of document.querySelectorAll('dialog[open]'))d.close();arrange=false;pick=null;$('arr').classList.remove('on');$('arr').setAttribute('aria-pressed',false);rv=null;RX=RY=0;Z=1;k=-1};
+let routing=Promise.resolve();const route=()=>routing=routing.then(async()=>{const m=/^#b=([a-z0-9]{10})$/.exec(location.hash),id=m?.[1]||null;if(id===(VIEW?.id||null))return;
+  if($('ed').open||lab||ghost){history.replaceState(null,'',VIEW?'#b='+VIEW.id:location.pathname);return toast('Finish what you are editing first, then open the link again.')}
+  while(busy)await new Promise(r=>setTimeout(r,60));$('title').blur();putAway();
+  if(!id){VIEW=null;assets=MINE.assets;cfg=MINE.cfg;cards=MINE.cards;place();setTitle();edBtns();render();return}
+  VIEW={id,n:0,msg:'Opening the binder'};assets=null;cfg={title:'Box card binder'};cards=[];place();setTitle();edBtns();render();fetchView()});
+async function fetchView(){const v=VIEW;if(!v||v.job)return;v.job=true;try{const b=await service('GET',`/api/binders/${v.id}${v.n?'?n='+v.n:''}`);if(VIEW!==v||b.same)return;
+    while(busy||ghost)await new Promise(r=>setTimeout(r,60));if(VIEW!==v)return;const url=f=>f?`${LINKS}/api/binders/${v.id}/files/${encodeURIComponent(f)}`:null,first=!v.n;v.n=b.n;v.at=b.at;v.name=b.name;v.msg='';
+    cfg={title:b.title,fabric:FABS[b.fabric]?b.fabric:'Charcoal',cover:b.cover?{id:url(b.cover.id),fit:b.cover.fit}:null,...(b.label?{label:b.label}:{})};cards=b.cards.map(c=>({...c,front:url(c.front),back:url(c.back),photos:c.photos.map(url)}));place();setTitle();edBtns();render();
+    looks.set(v.id,{n:b.n,at:b.at,ids:b.cards.map(c=>c.id)});if(FR.some(q=>q.id===v.id)){await befriend(v.id,b,b.cards.map(c=>c.id))}
+    if(cur&&!first){const c=cards.find(q=>q.id===cur.id);if(c){cur=c;details();buildCard();sizeCard();draw()}else $('ins').close()}}
+  catch(e){if(VIEW!==v)return;if(e.status===404){v.n=0;cards=[];place();v.msg='This binder is not shared any more. Ask your friend for a new link.';edBtns();render()}else if(!v.n){v.msg=e.message;v.again=true;render()}}
+  finally{v.job=false}}
+const viewHint=h=>{if(VIEW.msg){h.append(VIEW.msg);if(VIEW.again)h.append(' ',el('button',{textContent:'Try again',onclick:()=>{VIEW.msg='Opening the binder';VIEW.again=false;hint();fetchView()}}));return}
+  const n=cards.length;h.append(k<0?`${VIEW.name?VIEW.name+'’s binder':'A friend’s binder'}, ${n} ${n===1?'card':'cards'}, updated ${ago(VIEW.at)}. Tap the cover to open it.`:'Tap a card to pick it up. Tap a page edge or swipe to turn the page.')};
+$('vback').onclick=()=>{history.pushState(null,'',location.pathname);route()};
+$('vsave').onclick=async()=>{const v=VIEW;try{await befriend(v.id,{title:cfg.title,name:v.name,fabric:cfg.fabric},cards.map(c=>c.id));toast('Saved. Find it under Friends any time.')}catch(e){toast(e.message)}};
+addEventListener('hashchange',route);addEventListener('popstate',route);
+setInterval(()=>{if(!document.hidden&&VIEW?.n)fetchView()},6e4);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(VIEW?.n)fetchView();soon(500);lookAll()});
+function startShares(){db.doc('share/main').onSnapshot(s=>{SHARE=s.exists?{...okShare(s.data()),sig:s.data().sig||''}:null;if(SHARE&&!SHARE.id)SHARE=null;soon();paintShare2();edBtns()},()=>{});
+  db.collection('friends').onSnapshot(s=>{FR=s.docs.map(d=>okFriend({...d.data(),id:d.id})).filter(Boolean).sort((a,b)=>a.added-b.added);paintFriends();edBtns();lookAll()},()=>{})}
+async function restoreShares(d){const s=okShare(d.share);if(s&&!SHARE){await db.doc('share/main').set(s);SHARE=s;syClash=false}for(const x of Array.isArray(d.friends)?d.friends:[]){const f=okFriend(x);if(f&&!FR.some(q=>q.id===f.id))await db.doc('friends/'+f.id).set(f)}soon()}
+
 /* ---------- install and offline ---------- */
 if('serviceWorker'in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 let ask=null;const app=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone;
@@ -891,13 +1008,14 @@ render();
 const slow=setTimeout(()=>{if(!loaded){state='Still loading. If this stays, check your connection and reopen the page.';hint()}},10000);
 async function start(){const use=window.binderStore;
   if(!use){state='The app did not load fully. Reload the page.';clearTimeout(slow);return hint()}
-  use('assets').then(a=>{const show=()=>{if(a&&db){assets=a;document.querySelectorAll('header .ed').forEach(b=>b.hidden=false);setTitle();render()}};ready.then(show)});
+  use('assets').then(a=>{const show=()=>{if(a&&db){MINE.assets=a;if(VIEW)return;assets=a;edBtns();setTitle();render()}};ready.then(show)});
   db=await use('db');gotDb();
   if(!db){state='This browser is blocking storage, so cards cannot be kept. Try a normal window instead of a private one.';clearTimeout(slow);return hint()}
-  db.doc('binder/main').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.exists)return;cfgOk=true;if(s.exists){const d=s.data();cfg={...d,title:typeof d.title==='string'&&d.title?d.title:'Box card binder'}}setTitle();if(!ghost&&!lab)render()},()=>{});
-  db.collection('cards').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length&&!loaded)return;clearTimeout(slow);loaded=true;cards=s.docs.map(d=>({...d.data(),id:d.id})).filter(c=>c.front&&c.name);place();if(!ghost&&!lab)render()},()=>{clearTimeout(slow);state='The cards could not be loaded. Reopen the page to try again.';loaded||hint()})}
+  startShares();
+  db.doc('binder/main').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.exists)return;cfgOk=true;if(s.exists){const d=s.data();MINE.cfg={...d,title:typeof d.title==='string'&&d.title?d.title:'Box card binder'}}soon();if(VIEW)return;cfg=MINE.cfg;setTitle();if(!ghost&&!lab)render()},()=>{});
+  db.collection('cards').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length&&!loaded)return;clearTimeout(slow);loaded=true;MINE.cards=s.docs.map(d=>({...d.data(),id:d.id})).filter(c=>c.front&&c.name);soon();if(VIEW)return;cards=MINE.cards;place();if(!ghost&&!lab)render()},()=>{clearTimeout(slow);state='The cards could not be loaded. Reopen the page to try again.';loaded||hint()})}
 let gotDb;const ready=new Promise(r=>gotDb=r);
-start();
+start();route();
 }
 </script>
 </body></html>

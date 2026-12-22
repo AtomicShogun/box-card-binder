@@ -1,6 +1,6 @@
 # Box card binder
 
-A 3D binder for trading cards cut from model kit boxes. It is a plain website: no account, no server, no build step. Each person who opens it gets their own empty binder, and their cards stay in their own browser.
+A 3D binder for trading cards cut from model kit boxes. It is a plain website: no account and no build step, and nothing leaves the device unless its owner shares it. Each person who opens it gets their own empty binder, and their cards stay in their own browser.
 
 **Open it:** https://atomicshogun.github.io/box-card-binder/
 
@@ -19,13 +19,26 @@ Shared cards are kept by a small Cloudflare Worker, in `service/`. Only the devi
 
 To look after shared cards, set a secret called `ADMIN_PASSWORD` (at least 10 characters) on the Worker in the Cloudflare dashboard, then open `/admin` on the Worker's address. Never put the password in this repository.
 
+## Share a whole binder, and the Friends list
+
+Choose **Friends**, then **Share my binder**. That gives a link and a short code. Friends can flip through the binder and pick up the cards, but not change anything. The shared copy follows the binder: a few seconds after a change it is updated by itself, or as soon as the device is online and the app is open again.
+
+Type a friend's link or code under **Friends** to keep their binder in the list, with a count of cards that are new since the last look. In the home screen app, use the code, since links open in the browser.
+
+- Shared: card fronts and backs, kit details, instruction links, the binder's label, fabric and cover, and, if ticked, build photos and notes. Never shared: uploaded instructions and uncropped originals.
+- Anyone with the link or code can look. **Stop sharing** deletes the online copy.
+- There are no accounts. The private key that allows changes is kept on the device and in that person's own backups, so treat a backup as private. After restoring a backup elsewhere, only one device at a time should be the one that is changed; the app says so if two disagree.
+- Limits, to stay within Cloudflare's free plan: 600 cards and 200 MB for each binder, about 4.4 GB for everyone together.
+
+Each shared binder has its own small database in the Worker (`SharedBinder` in `service/worker.js`). The admin page at `/admin` lists them and can remove them.
+
 ## Post cards to Discord
 
 Open a card, choose **Share card**, and connect a channel with its webhook URL (in Discord: **Server Settings**, **Integrations**, **Webhooks**). Cards then post as an embed with the picture and kit details. Webhook URLs are kept only in that browser and are not included in backups. Treat one like a password: never put it in this repository.
 
 ## Where cards are kept
 
-In the browser on that one device. Nobody else can see them, the site's owner included. Clearing the browser's site data deletes them, and Safari may clear sites that have not been opened for a while unless they are on the home screen. So save a backup now and then: **Customize**, then **Save backup**. **Restore a backup** loads that file here or on another device.
+In the browser on that one device. Unless someone shares a card or their binder, nobody else can see them, the site's owner included. Clearing the browser's site data deletes them, and Safari may clear sites that have not been opened for a while unless they are on the home screen. So save a backup now and then: **Customize**, then **Save backup**. **Restore a backup** loads that file here or on another device.
 
 ## Updating
 
@@ -36,7 +49,7 @@ Upload changed files over the old ones and commit. People get the new version th
 - `index.html`: the app
 - `store.js`: saves cards on the device
 - `card.js`, `card.css`, `room.svg`: the page behind a shared card link
-- `service/`: the Cloudflare Worker that keeps shared cards
+- `service/`: the Cloudflare Worker that keeps shared cards and binders
 - `c/`: cards published by an earlier version, kept so their links still work
 - `sw.js`, `manifest.webmanifest`: offline use and installing
 - `icons/`: app icons and the link preview picture
