@@ -1,9 +1,9 @@
 /* The page behind a shared card link: the card in 3D, its build photos and details. */
 (async () => {
   const el = (t, p = {}, ...k) => { const e = document.createElement(t); Object.assign(e, p); e.append(...k); return e; };
-  let c; try { const r = await fetch('card.json', { cache: 'no-cache' }); if (!r.ok) throw 0; c = await r.json(); }
-  catch { document.body.append(el('p', { className: 'gone', textContent: 'This card could not be loaded. Try refreshing the page.' })); return; }
-  const safe = f => /^[\w-]+\.(jpg|png|webp)$/.test(f) ? f : '', still = matchMedia('(prefers-reduced-motion:reduce)').matches, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  let c, gone = false; try { const r = await fetch('card.json', { cache: 'no-cache' }); gone = r.status === 404; if (!r.ok) throw 0; c = await r.json(); }
+  catch { document.body.append(el('p', { className: 'gone', textContent: gone ? 'This card has been taken down.' : 'This card could not be loaded. Try refreshing the page.' })); return; }
+  const safe = f => /^[\w-]+(\.(jpg|png|webp)|\?v=\d+)$/.test(f) ? f : '', still = matchMedia('(prefers-reduced-motion:reduce)').matches, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const face = (inner, back) => { const f = el('div', { className: 'face' + (back ? ' back' : '') }, inner); if (c.finish === 'holo') f.append(el('u', { className: 'holo' })); f.append(el('u', { className: 'glare' }), el('u', { className: 'shade' })); return f; };
   const card = el('div', { id: 'card' }); for (let i = 0; i < 7; i++) { const p = el('div', { className: 'ply' }); p.style.transform = `translateZ(${i - 3}px)`; card.append(p); }
   const lines = [c.meta, c.series, c.done && 'Finished ' + c.done].filter(Boolean);
@@ -16,7 +16,7 @@
   if (/^https:\/\/\S+$/.test(c.link)) info.append(el('a', { className: 'btn', href: c.link, target: '_blank', rel: 'noopener', textContent: 'View instructions' }));
   const pics = (c.photos || []).map(safe).filter(Boolean);
   if (pics.length) { const big = el('dialog', { className: 'big' }), im = el('img', { alt: '' }); big.append(im); big.onclick = () => big.close(); info.append(el('h2', { textContent: pics.length > 1 ? 'Build photos' : 'Build photo' }), el('div', { className: 'pics' }, ...pics.map((p, i) => { const b = el('button', { onclick() { im.src = p; im.alt = `Finished build, photo ${i + 1}`; big.showModal(); } }, el('img', { src: p, alt: `Finished build, photo ${i + 1}`, loading: 'lazy' })); return b; })), big); }
-  info.append(el('footer', {}, el('span', { textContent: 'From ' + (c.binder || 'a box card binder') + '. ' }), el('a', { href: '../../', textContent: 'Make your own binder' })));
+  info.append(el('footer', {}, el('span', { textContent: 'From ' + (c.binder || 'a box card binder') + '. ' }), el('a', { href: /^https:\/\/[^\s]+$/.test(c.home) ? c.home : '../../', textContent: 'Make your own binder' })));
   document.body.append(stage, info);
 
   const S = { s: 1, p: 0, w: 0 }; let aim = still ? null : { s: 1, p: 6, w: -16 }, vel = { p: 0, w: 0 }, raf = 0; if (!still) { S.w = -140; S.s = .7; }

@@ -1,0 +1,10 @@
+{
+  "name": "box-card-links",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "vars": { "APP_URL": "https://atomicshogun.github.io/box-card-binder/" },
+  // Set ADMIN_PASSWORD (at least 10 characters) as a secret in the Cloudflare dashboard, never here.
+  "kv_namespaces": [{ "binding": "CARDS" }],
+  "ratelimits": [{ "name": "BURST", "namespace_id": "4107", "simple": { "limit": 8, "period": 60 } }]
+}

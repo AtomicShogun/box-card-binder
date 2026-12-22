@@ -13,9 +13,11 @@ Once it has been opened, it also works offline.
 
 ## Links to single cards
 
-The owner of this repository can publish a card as its own page. Open a card, choose **Share card**, then **Set up links**, and paste a fine-grained GitHub token limited to this repository with **Contents: Read and write**. **Make a link** then adds a page under `c/`, and the link unfolds into a preview in Discord. The token is kept only in that browser and is not in backups. Never put it in this repository.
+Open a card, choose **Share card**, then **Make a link**. The link unfolds into a preview in Discord and opens the card in 3D. Nothing leaves the device until someone presses that button.
 
-**Take down** removes a page from the site, but like anything on GitHub, older versions stay in the repository's history.
+Shared cards are kept by a small Cloudflare Worker, in `service/`. Only the device that shared a card can update it or take it down, using a private key saved with the card (and in that person's own backups). Each person can make 20 links or updates a day, and everyone together 200, to stay within Cloudflare's free plan.
+
+To look after shared cards, set a secret called `ADMIN_PASSWORD` (at least 10 characters) on the Worker in the Cloudflare dashboard, then open `/admin` on the Worker's address. Never put the password in this repository.
 
 ## Post cards to Discord
 
@@ -34,7 +36,8 @@ Upload changed files over the old ones and commit. People get the new version th
 - `index.html`: the app
 - `store.js`: saves cards on the device
 - `card.js`, `card.css`, `room.svg`: the page behind a shared card link
-- `c/`: published cards
+- `service/`: the Cloudflare Worker that keeps shared cards
+- `c/`: cards published by an earlier version, kept so their links still work
 - `sw.js`, `manifest.webmanifest`: offline use and installing
 - `icons/`: app icons and the link preview picture
 - `vendor/`: PDF.js 3.11.174, Public Sans and Permanent Marker, with their licenses
