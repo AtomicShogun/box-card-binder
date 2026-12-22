@@ -257,7 +257,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <div class="row"><label class="btn"><span>Upload PDF</span><input type="file" id="fm" accept="application/pdf"></label><label class="btn"><span>Upload page photos</span><input type="file" id="fg" accept="image/*" multiple></label></div>
 <div class="row" id="pdfr" hidden><span id="pdfn"></span><button type="button" id="rpdf">Remove PDF</button></div>
 <div class="thumbs" id="tg"></div></div>
-<div class="row" id="delr"><button type="button" id="del">Delete card</button><span id="dely" hidden class="row">Delete the card and all its photos?<button type="button" id="del2" class="go">Yes, delete</button><button type="button" id="deln">Keep it</button></span></div>
+<div class="row" id="delr"><button type="button" id="del">Delete card</button><span id="dely" hidden class="row"><span id="delt"></span><button type="button" id="del2" class="go">Yes, delete</button><button type="button" id="deln">Keep it</button></span></div>
 </form></dialog>
 
 <dialog id="st" class="sheet" aria-labelledby="sth"><div class="bar"><h2 id="sth">Line up the corners</h2><button id="srot">Rotate</button><button id="scan">Cancel</button><button id="sok" class="go">Use this</button></div>
@@ -278,10 +278,26 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <div class="in"><div id="shp"></div>
 <fieldset><legend>Show in the picture</legend><div class="pick" id="shw"></div></fieldset>
 <style>
+#lk,#dc{background:#17181c;border-radius:10px;padding:14px 16px;display:grid;gap:12px}#lk h3{font-size:19px}#lk label{display:grid;gap:5px;font-weight:500}#lk ol{margin:0;padding-left:1.3em;display:grid;gap:6px}#lk a{color:#fff}#lk [data-v]{display:grid;gap:12px}#lk [data-v][hidden]{display:none}
+details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}details.more summary::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 12px 0 4px;transition:transform .15s}details.more[open] summary::before{transform:rotate(45deg)}
+</style>
+<section id="lk" aria-labelledby="lkh"><h3 id="lkh">Link to this card</h3>
+<div data-v="off"><p>Paste the link in Discord and it unfolds into this picture with the kit details. Opening it shows the card in 3D.</p><p class="meta">Links are published to the website that runs this binder, so only its owner can make them.</p><div class="row"><button id="lkset" class="go">Set up links</button></div></div>
+<div data-v="form"><ol><li><a href="https://github.com/settings/personal-access-tokens/new?name=Card+binder+links&description=Publishes+card+pages&contents=write" target="_blank" rel="noopener">Open GitHub's new token page</a>, signed in as the owner of this site.</li><li>Under <b>Repository access</b>, choose <b>Only select repositories</b> and pick the one that runs this site.</li><li>Under <b>Permissions</b>, make sure <b>Contents</b> is set to <b>Read and write</b>. Leave everything else alone.</li><li>Generate the token, copy it and paste it here.</li></ol>
+<label id="lkrl">Repository<input id="g-repo" autocomplete="off" spellcheck="false" placeholder="name/box-card-binder"></label>
+<label>GitHub token<input id="g-key" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_"></label>
+<p class="meta">Treat the token like a password. It is kept only in this browser and is left out of backups. You can cancel it on GitHub at any time.</p>
+<div class="row"><button id="lksave" class="go">Turn on links</button><button id="lkcan">Cancel</button></div></div>
+<div data-v="new"><p>Makes a public page with this picture, the card, all its build photos, the details and your notes. Uploaded instructions and uncropped originals stay private.</p><div class="row"><button id="lkpub" class="go">Make a link</button><button id="lkoff">Turn off links</button></div></div>
+<div data-v="busy"><p id="lkst" role="status"></p></div>
+<div data-v="done"><input id="lkurl" readonly aria-label="Link to this card"><div class="row"><button id="lkcopy" class="go">Copy link</button><a id="lkopen" class="btn" target="_blank" rel="noopener">Open</a><button id="lkup">Update page</button><button id="lkdel">Take down</button></div><p class="meta">The page is a snapshot. Press Update page after you change the card or the picture above.</p></div>
+<p class="err" id="lkerr" role="alert" hidden></p></section>
+<div class="row"><button id="shc">Copy picture</button><button id="shs" hidden>Save or send picture</button><button id="sht">Copy details as text</button></div>
+<p class="meta" id="shn">The picture on its own, to paste or save anywhere.</p><style>
 #dc{background:#17181c;border-radius:10px;padding:14px 16px;display:grid;gap:12px}#dc h3{font-size:19px}#dc label{display:grid;gap:5px;font-weight:500}#dc ol{margin:0;padding-left:1.3em;display:grid;gap:4px}#dc select{width:auto;flex:1 1 160px}
 #dform{display:grid;gap:12px}
 </style>
-<section id="dc" aria-labelledby="dch"><h3 id="dch">Post to a Discord channel</h3>
+<details class="more"><summary>Post to a Discord channel from here</summary><section id="dc" aria-label="Post to a Discord channel">
 <div id="dgo" hidden style="display:grid;gap:12px"><label>Message (optional)<textarea id="d-msg" rows="2" maxlength="1800"></textarea></label>
 <div class="row"><select id="d-pick" aria-label="Channel"></select><button id="dpost" class="go">Post card</button></div>
 <div class="row"><button id="dadd">Add another channel</button><button id="ddel">Remove this channel</button></div></div>
@@ -290,9 +306,8 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <label>Channel name<input id="d-name" maxlength="60" autocomplete="off" placeholder="builds"></label>
 <p class="meta">You need permission to manage webhooks in that server. Anyone who has this URL can post to the channel, so it stays on this device and is left out of backups.</p>
 <div class="row"><button id="dsave" class="go">Connect channel</button><button id="dcan" hidden>Cancel</button></div></div>
-<p class="err" id="derr" role="alert" hidden></p></section>
-<div class="row"><button id="shc" class="go">Copy picture</button><button id="shs" hidden>Save or send picture</button><button id="sht">Copy details as text</button></div>
-<p class="meta" id="shn">Or copy the picture and paste it anywhere, such as a direct message.</p></div></dialog>
+<p class="err" id="derr" role="alert" hidden></p></section></details>
+</div></dialog>
 <dialog id="mv" class="fullv" aria-labelledby="mvh"><div class="bar"><h2 id="mvh">Instructions</h2><button id="mo" aria-label="Zoom out">−</button><button id="mi" aria-label="Zoom in">+</button><button id="mc">Close</button></div><div id="pages" tabindex="0"></div></dialog>
 <dialog id="lb" class="fullv" aria-labelledby="lbh"><div class="bar"><h2 id="lbh">Build photos</h2><button id="lp">Previous</button><button id="ln">Next</button><button id="lc">Close</button></div><div id="lbs" tabindex="0"></div></dialog>
 <div id="toast" role="status" hidden></div>
@@ -676,14 +691,14 @@ $('ef').onsubmit=async ev=>{ev.preventDefault();if(saving)return;const v=Object.
   try{let n=0;for(const x of todo){lock(true,`Uploading ${++n} of ${todo.length}`);x.id=(await assets.upload(x.blob)).id}lock(true,'Saving');
     const id=E.c?.id||'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),now=E.c&&cards.find(c=>c.id===E.c.id);
     let pos=now?.pos??E.c?.pos??E.pos;if(pos==null||(!E.c&&slot.has(pos)))pos=free();
-    const doc={...v,front:E.front.id,land:E.land,corner:E.corner,back:E.back?.id||null,frontO:E.frontO?.id||null,frontQ:flat(E.frontQ),backO:E.backO?.id||null,backQ:flat(E.backQ),photos:E.photos.map(x=>x.id),pages:E.pages.map(x=>x.id),pdf:E.pdf?.id||null,pdfName:E.pdf?.name||null,pos,created:E.c?.created||Date.now()};
+    const doc={...v,front:E.front.id,land:E.land,corner:E.corner,pub:cards.find(x=>x.id===E.c?.id)?.pub||null,back:E.back?.id||null,frontO:E.frontO?.id||null,frontQ:flat(E.frontQ),backO:E.backO?.id||null,backQ:flat(E.backQ),photos:E.photos.map(x=>x.id),pages:E.pages.map(x=>x.id),pdf:E.pdf?.id||null,pdfName:E.pdf?.name||null,pos,created:E.c?.created||Date.now()};
     await db.doc('cards/'+id).set(doc);const old=idsOf(E.c),keep=new Set(idsOf(doc)),was=E.c,c={id,...doc};
     cards=[...cards.filter(x=>x.id!==id),c];place();lock(false);$('ed').close();
     if(!was){const p=Math.floor(pos/9);k=spread?p>>1:p}render();
     if($('ins').open){cur=c;details();buildCard();sizeCard();draw()}
     sweep(old.filter(i=>!keep.has(i)))
   }catch(x){lock(false);fail('The card was not saved. '+(x.message||'Try again in a moment.'))}};
-$('del').onclick=()=>{$('del').hidden=true;$('dely').hidden=false};$('deln').onclick=()=>{$('del').hidden=false;$('dely').hidden=true};
+$('del').onclick=()=>{$('delt').textContent=E.c.pub?'Delete the card and all its photos? Its public link stays up. To remove that too, cancel and use Take down under Share card first.':'Delete the card and all its photos?';$('del').hidden=true;$('dely').hidden=false};$('deln').onclick=()=>{$('del').hidden=false;$('dely').hidden=true};
 $('del2').onclick=async()=>{const c=E.c;lock(true,'Deleting');try{await db.doc('cards/'+c.id).delete();cards=cards.filter(x=>x.id!==c.id);place();lock(false);$('ed').close();$('ins').close();render();sweep(idsOf(c))}catch(x){lock(false);fail('The card was not deleted. '+(x.message||''))}};
 
 /* ---------- binder name, label and fabric ---------- */
@@ -750,7 +765,7 @@ $('bkf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
 $('bky').onclick=async()=>{const{m,d}=bk,map=new Map(),files=new Map(d.files.map(f=>[f.id,f]));let n=0;$('lerr').hidden=true;
   const need=async id=>{if(!id)return null;if(map.has(id))return map.get(id);const f=files.get(id),get=f&&m.get(f.name);if(!get)return null;const type=/^(image\/(jpeg|png|webp|gif)|application\/pdf)$/.test(f.type)?f.type:'image/jpeg',v=(await assets.upload(await get(type))).id;map.set(id,v);return v},all=async a=>{const o=[];for(const i of Array.isArray(a)?a:[]){const v=await need(i);if(v)o.push(v)}return o},str=(v,l)=>typeof v==='string'?v.slice(0,l):'';
   try{for(const c of d.cards){bkBusy(true,`Restoring ${++n} of ${d.cards.length}`);const front=await need(c.front),name=str(c.name,120);if(!front||!name)continue;const id=/^[\w-]{1,60}$/.test(c.id)?c.id:'c'+Date.now().toString(36)+n,old=cards.find(x=>x.id===id);let pos=Number.isInteger(c.pos)&&c.pos>=0&&c.pos<9000?c.pos:free();if(slot.has(pos)&&slot.get(pos).id!==id)pos=old?old.pos:free();
-      const doc={name,grade:str(c.grade,30),scale:str(c.scale,20),series:str(c.series,120),done:str(c.done,10),finish:['gloss','matte','holo'].includes(c.finish)?c.finish:'gloss',notes:str(c.notes,4000),link:okLink(c.link)?c.link:'',front,land:!!c.land,corner:cor(c),back:await need(c.back),frontO:await need(c.frontO),frontQ:flat(unflat(c.frontQ)),backO:await need(c.backO),backQ:flat(unflat(c.backQ)),photos:await all(c.photos),pages:await all(c.pages),pdf:await need(c.pdf),pdfName:str(c.pdfName,120)||null,pos,created:+c.created||Date.now()};
+      const doc={name,grade:str(c.grade,30),scale:str(c.scale,20),series:str(c.series,120),done:str(c.done,10),finish:['gloss','matte','holo'].includes(c.finish)?c.finish:'gloss',notes:str(c.notes,4000),link:okLink(c.link)?c.link:'',front,land:!!c.land,corner:cor(c),pub:c.pub&&/^[a-z0-9-]{3,60}$/.test(c.pub.slug)?{slug:c.pub.slug,n:+c.pub.n||1,at:+c.pub.at||0}:null,back:await need(c.back),frontO:await need(c.frontO),frontQ:flat(unflat(c.frontQ)),backO:await need(c.backO),backQ:flat(unflat(c.backQ)),photos:await all(c.photos),pages:await all(c.pages),pdf:await need(c.pdf),pdfName:str(c.pdfName,120)||null,pos,created:+c.created||Date.now()};
       const was=idsOf(old);await db.doc('cards/'+id).set(doc);cards=[...cards.filter(x=>x.id!==id),{id,...doc}];place();sweep(was)}
     const b=d.binder||{},cv=await need(b.cover?.id),l=b.label,next={title:str(b.title,50)||cfg.title,fabric:FABS[b.fabric]?b.fabric:'Charcoal',cover:cv?{id:cv,fit:b.cover.fit==='full'?'full':'frame'}:null,label:l?{a:str(l.a,40),b:str(l.b,60),pen:PENS.includes(l.pen)?l.pen:PENS[0],ink:(Array.isArray(l.ink)?l.ink:[]).filter(q=>typeof q?.d==='string'&&typeof q.c==='string').map(q=>({d:q.d,c:q.c}))}:null},was=cfg.cover?.id;
     if(!next.label)delete next.label;await saveCfg(next);if(was)sweep([was]);bk=null;bkAsk(false);bkBusy(false,'Save your cards, photos and binder style in one file.');$('ld').close();toast(`Restored ${n} ${n===1?'card':'cards'}.`)}
@@ -798,7 +813,7 @@ async function sharePic(o){const c=o.c,W=1600,H=900,cv=el('canvas',{width:W,heig
 async function paintShare(){const run=++shRun,o=SH;o.blob=null;$('shc').disabled=$('shs').disabled=true;if(!$('shp').firstChild)$('shp').textContent='Making the picture';
   try{const b=await sharePic(o);if(run!==shRun)return;o.blob=b;const i=el('img',{alt:'Picture to share: '+o.c.name});i.src=URL.createObjectURL(b);const old=$('shp').querySelector('img')?.src;$('shp').replaceChildren(i);if(old)setTimeout(()=>URL.revokeObjectURL(old),500);$('shc').disabled=$('shs').disabled=false}
   catch(e){if(run===shRun)$('shp').textContent=e.name==='SecurityError'?'The picture could not be made in this window.':e.message||'The picture could not be made.'}}
-function shareCard(c){SH={c,card:true,photos:(c.photos||[]).slice(0,4),notes:!!c.notes};$('shp').replaceChildren();paintD();shareOpts();$('sh').showModal();paintShare()}
+function shareCard(c){SH={c,card:true,photos:(c.photos||[]).slice(0,4),notes:!!c.notes};$('shp').replaceChildren();paintD();paintL2();shareOpts();$('sh').showModal();paintShare()}
 function shareOpts(){const o=SH,c=o.c,t=(n,k2)=>{const b=el('button',{textContent:n,className:o[k2]?'on':'',onclick:()=>{if(o.card&&k2==='card'&&!o.photos.length)return toast('Pick a build photo first, or keep the card in.');o[k2]=!o[k2];shareOpts();paintShare()}});b.setAttribute('aria-pressed',o[k2]);return b};
   const phs=(c.photos||[]).map((p,i)=>{const on=o.photos.includes(p),b=el('button',{className:'ph',onclick:()=>{if(on){if(!o.card&&o.photos.length===1)return toast('Keep at least the card or one photo in the picture.');o.photos=o.photos.filter(q=>q!==p)}else{if(o.photos.length>3)return toast('Up to four build photos fit. Turn one off first.');o.photos=(c.photos||[]).filter(q=>q===p||o.photos.includes(q))}shareOpts();paintShare()}},el('img',{src:src(p),alt:''}));b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',`Build photo ${i+1}`);return b});
   $('shw').replaceChildren(t('Card','card'),...(c.notes&&!o.photos.length?[t('Notes','notes')]:[]),...phs)}
@@ -807,7 +822,53 @@ $('shc').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardIte
 $('shs').onclick=async()=>{const n=(SH.c.name.replace(/[^\p{L}\p{N} _-]+/gu,'').trim()||'card')+'.png';try{await saver.save({filename:n,data:SH.blob})}catch(e){if(e.code!=='declined')toast(e.code==='rate_limited'?'A save is already open. Finish that one first.':'The picture could not be saved here.')}};
 $('sht').onclick=async()=>{const c=SH.c,q=v=>String(v).replace(/([\\*_~`|>#\[\]])/g,'\\$1'),t=[`**${q(c.name)}**`,q([meta(c),c.series].filter(Boolean).join(', ')),c.done?'Finished '+day(c.done):'',c.notes?q(c.notes):'',okLink(c.link)?`Instructions: <${c.link}>`:''].filter(Boolean).join('\n').slice(0,1900);
   try{await navigator.clipboard.writeText(t);toast('Details copied. Paste them into Discord.')}catch{toast('Copying text is blocked in this window.')}};
-window.binderStore('downloads').then(d=>{if(d){saver=d;$('shs').hidden=false;$('shn').textContent='You can also copy the picture and paste it anywhere, such as a direct message. On a phone, save or send it instead.'}}).catch(()=>{});
+window.binderStore('downloads').then(d=>{if(d){saver=d;$('shs').hidden=false;$('shn').textContent='The picture on its own, to paste, save or send anywhere.'}}).catch(()=>{});
+
+/* ---------- links to single cards ---------- */
+// Publishing adds a small page to the GitHub repository that serves this site. The token lives in this browser only.
+const HERE=location.origin+location.pathname.replace(/[^/]*$/,'');
+let gh=null;try{gh=JSON.parse(localStorage.getItem('github-links')||'null')}catch{}
+const myRepo=()=>{const m=/^([\w-]+)\.github\.io$/i.exec(location.hostname),p=location.pathname.split('/')[1];return m?m[1]+'/'+(p&&!/\./.test(p)?p:m[1]+'.github.io'):''};
+const lkErr=t=>{$('lkerr').textContent=t||'';$('lkerr').hidden=!t;if(t)$('lkerr').scrollIntoView({block:'nearest'})};
+const lkShow=v=>{for(const d of $('lk').querySelectorAll('[data-v]'))d.hidden=d.dataset.v!==v};
+let lkBusy=false;
+const cardUrl=p=>HERE+'c/'+p.slug+'/'+(p.n>1?'?v='+p.n:''); // a new ending makes Discord fetch a fresh preview
+function paintL2(){if(lkBusy||!SH)return;const c=SH.c;$('lk').hidden=!!c.sample;lkErr('');if(c.pub){$('lkurl').value=$('lkopen').href=cardUrl(c.pub);$('lkup').hidden=$('lkdel').hidden=false;$('lkup').textContent=gh?'Update page':'Set up to update';$('lkdel').hidden=!gh;lkShow('done')}else lkShow(gh?'new':'off')}
+async function api(path,body,method){let r;try{r=await fetch(`https://api.github.com/repos/${gh.repo}${path}`,{method:method||(body?'POST':'GET'),cache:'no-store',headers:{Authorization:'Bearer '+gh.key,Accept:'application/vnd.github+json'},body:body?JSON.stringify(body):undefined})}catch{throw new Error('GitHub could not be reached. Check your connection and try again.')}
+  if(r.ok)return r.status===204?null:r.json();const e=new Error(r.status===401?'GitHub did not accept the token. It may have expired, so turn links off and set them up again with a new one.':r.status===403||r.status===404?'The token cannot change that repository. Check that it is for the right repository and that Contents is set to Read and write.':`GitHub could not do that right now (error ${r.status}). Try again in a minute.`);e.status=r.status;throw e}
+$('lkset').onclick=()=>{lkErr('');const m=myRepo();$('g-repo').value=gh?.repo||m;$('lkrl').hidden=!!m;lkShow('form')};$('lkcan').onclick=()=>paintL2();
+$('lkoff').onclick=()=>{gh=null;try{localStorage.removeItem('github-links')}catch{}paintL2();toast('Links are off, and the token is gone from this browser.')};
+$('lksave').onclick=async()=>{const repo=$('g-repo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),key=$('g-key').value.trim();if(!/^[\w-]+\/[\w.-]+$/.test(repo))return lkErr('Enter the repository as name/repository.');if(!/^(github_pat_|ghp_)\w{20,}$/.test(key))return lkErr('That does not look like a GitHub token. It starts with github_pat_');
+  lkErr('');const b=$('lksave'),old=gh;b.disabled=true;gh={repo,key};try{await api('/git/blobs',{content:'ok',encoding:'utf-8'});$('g-key').value='';let kept=true;try{localStorage.setItem('github-links',JSON.stringify(gh))}catch{kept=false}paintL2();toast(kept?'Links are on.':'Links are on until you close this page.')}catch(e){gh=old;lkErr(e.message)}b.disabled=false};
+const b64=async b=>{const u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
+// one commit: files is {path: Blob|string}; anything else already under dir is removed
+async function commit(dir,files,message,step){const branch=(await api('')).default_branch,made=[];let n=0;const names=Object.keys(files);for(const p of names){step?.(++n,names.length);const v=files[p];made.push({path:dir+p,mode:'100644',type:'blob',sha:(await api('/git/blobs',typeof v==='string'?{content:v,encoding:'utf-8'}:{content:await b64(v),encoding:'base64'})).sha})}
+  for(let go=0;;go++){const head=(await api('/git/ref/heads/'+branch)).object.sha,base=(await api('/git/commits/'+head)).tree.sha,all=(await api(`/git/trees/${base}?recursive=1`)).tree,keep=new Set(made.map(f=>f.path)),gone=all.filter(f=>f.type==='blob'&&f.path.startsWith(dir)&&!keep.has(f.path)).map(f=>({path:f.path,mode:'100644',type:'blob',sha:null}));if(!made.length&&!gone.length)return;
+    const tree=(await api('/git/trees',{base_tree:base,tree:[...made,...gone]})).sha,c=(await api('/git/commits',{message,tree,parents:[head]})).sha;try{await api('/git/refs/heads/'+branch,{sha:c},'PATCH');return}catch(e){if(go>1||![409,422].includes(e.status))throw e}}} // someone else saved in between: start from the new version
+const hx=v=>String(v).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function cardPage(c,url){const d=[[meta(c),c.series].filter(Boolean).join(', '),c.done&&'Finished '+day(c.done)].filter(Boolean).join('. '),t=hx(c.name);return`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>${t}</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="${hx(d)}"><meta name="theme-color" content="#d9302a">
+<meta property="og:type" content="website"><meta property="og:site_name" content="${hx(cfg.title)}"><meta property="og:title" content="${t}"><meta property="og:description" content="${hx(d)}"><meta property="og:url" content="${hx(url)}">
+<meta property="og:image" content="${hx(url)}preview.jpg?v=${c.pub.n}"><meta property="og:image:width" content="1600"><meta property="og:image:height" content="900"><meta property="og:image:alt" content="${t}"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../icons/icon-192.png"><link rel="stylesheet" href="../../vendor/fonts.css"><link rel="stylesheet" href="../../card.css"></head>
+<body><noscript><img src="preview.jpg" alt="${t}" style="width:100%"></noscript><script src="../../card.js"><\/script></body></html>
+`}
+async function publish(){const o=SH,c=o?.c;if(lkBusy||!c)return;if(!gh)return $('lkset').onclick();if(!o.blob)return lkErr('The picture is still being made. Try again in a moment.');lkErr('');lkBusy=true;lkShow('busy');const say=t=>$('lkst').textContent=t;say('Getting the card ready');
+  try{const slug=c.pub?.slug||(c.name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40).replace(/-$/,'')||'card')+'-'+c.id.slice(-5).toLowerCase().replace(/[^a-z0-9]/g,'0'),pub={slug,n:(c.pub?.n||0)+1,at:Date.now()},files={},dir='c/'+slug+'/';
+    const add=async(id,name)=>{const q=await fetch(src(id));if(!q.ok)throw new Error('One of the photos could not be read.');const b=await q.blob(),f=name+(b.type==='image/png'?'.png':b.type==='image/webp'?'.webp':'.jpg');files[f]=b;return f};
+    files['preview.jpg']=await toBlob(await raster(o.blob,1600),.88);const front=await add(c.front,'front'),back=c.back?await add(c.back,'back'):null,photos=[];for(const p of c.photos||[])photos.push(await add(p,'build-'+(photos.length+1)));
+    files['card.json']=JSON.stringify({at:pub.at,binder:cfg.title,name:c.name,meta:meta(c),series:c.series||'',done:c.done?day(c.done):'',notes:c.notes||'',link:okLink(c.link)?c.link:'',finish:c.finish,corner:cor(c),land:!!c.land,front,back,photos});files['index.html']=cardPage({...c,pub},HERE+dir);
+    await commit(dir,files,(c.pub?'Update ':'Publish ')+c.name.slice(0,80),(n,m)=>say(`Uploading ${n} of ${m}`));
+    await db.doc('cards/'+c.id).update({pub});const live=cards.find(x=>x.id===c.id);if(live)live.pub=pub;c.pub=pub;
+    say('Saved. GitHub is putting the page online, which usually takes about a minute. You can close this window.');const url=HERE+dir;let ok=false;
+    for(let i=0;i<40&&!ok;i++){await new Promise(r=>setTimeout(r,i<3?2500:5000));try{const q=await fetch(url+'card.json?t='+Date.now(),{cache:'no-store'});ok=q.ok&&(await q.json()).at===pub.at}catch{}}
+    lkBusy=false;paintL2();if(ok)toast('The link is ready to paste.');else if(SH)lkErr('GitHub is taking longer than usual. Wait until Open shows the card before you paste the link, because Discord remembers a failed preview.')}
+  catch(e){lkBusy=false;paintL2();if(SH)lkErr(e.message||'The link could not be made.');else toast('The link could not be made. '+(e.message||''))}}
+$('lkpub').onclick=$('lkup').onclick=publish;
+$('lkcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('lkurl').value);toast('Link copied. Paste it in Discord.')}catch{$('lkurl').select();toast('Press Ctrl+C or Cmd+C to copy the selected link.')}};
+let lkSure=0;$('lkdel').onclick=async()=>{const b=$('lkdel');if(!lkSure){b.textContent='Take down for good?';lkSure=setTimeout(()=>{lkSure=0;b.textContent='Take down'},4000);return}clearTimeout(lkSure);lkSure=0;b.textContent='Take down';const c=SH.c;lkErr('');lkBusy=true;lkShow('busy');$('lkst').textContent='Taking the page down';
+  try{await commit('c/'+c.pub.slug+'/',{},'Take down '+c.name.slice(0,80));await db.doc('cards/'+c.id).update({pub:null});const live=cards.find(x=>x.id===c.id);if(live)live.pub=null;c.pub=null;lkBusy=false;paintL2();toast('Taken down. The link stops working in a minute or so.')}catch(e){lkBusy=false;paintL2();lkErr(e.message)}};
 
 /* ---------- post to Discord ---------- */
 // Channel webhooks live in this browser only. They are never part of the binder's data or its backups.
@@ -815,7 +876,7 @@ let hooks=[];try{hooks=JSON.parse(localStorage.getItem('discord-channels')||'[]'
 const keepHooks=()=>{try{localStorage.setItem('discord-channels',JSON.stringify(hooks));return true}catch{return false}};
 const hookUrl=t=>{const m=/^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/(\d{5,25})\/([\w-]{20,200})\/?(?:\?.*)?$/.exec(t.trim());return m&&`https://discord.com/api/webhooks/${m[1]}/${m[2]}`};
 const dErr=t=>{$('derr').textContent=t||'';$('derr').hidden=!t;if(t)$('derr').scrollIntoView({block:'nearest'})};
-function paintD(form=!hooks.length){dErr('');$('dgo').style.display=form?'none':'grid';$('dgo').hidden=form;$('dform').hidden=!form;$('dform').style.display=form?'grid':'none';$('dcan').hidden=!hooks.length;$('shc').classList.toggle('go',!hooks.length);
+function paintD(form=!hooks.length){dErr('');$('dgo').style.display=form?'none':'grid';$('dgo').hidden=form;$('dform').hidden=!form;$('dform').style.display=form?'grid':'none';$('dcan').hidden=!hooks.length;
   const was=$('d-pick').value;$('d-pick').replaceChildren(...hooks.map(h=>el('option',{value:h.url,textContent:'#'+h.name})));if(hooks.some(h=>h.url===was))$('d-pick').value=was}
 $('dadd').onclick=()=>{paintD(true);$('d-url').focus()};$('dcan').onclick=()=>paintD();
 $('ddel').onclick=()=>{hooks=hooks.filter(h=>h.url!==$('d-pick').value);keepHooks();paintD();toast('Channel removed from this device.')};

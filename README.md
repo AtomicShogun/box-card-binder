@@ -11,6 +11,12 @@ A 3D binder for trading cards cut from model kit boxes. It is a plain website: n
 
 Once it has been opened, it also works offline.
 
+## Links to single cards
+
+The owner of this repository can publish a card as its own page. Open a card, choose **Share card**, then **Set up links**, and paste a fine-grained GitHub token limited to this repository with **Contents: Read and write**. **Make a link** then adds a page under `c/`, and the link unfolds into a preview in Discord. The token is kept only in that browser and is not in backups. Never put it in this repository.
+
+**Take down** removes a page from the site, but like anything on GitHub, older versions stay in the repository's history.
+
 ## Post cards to Discord
 
 Open a card, choose **Share card**, and connect a channel with its webhook URL (in Discord: **Server Settings**, **Integrations**, **Webhooks**). Cards then post as an embed with the picture and kit details. Webhook URLs are kept only in that browser and are not included in backups. Treat one like a password: never put it in this repository.
@@ -27,6 +33,8 @@ Upload changed files over the old ones and commit. People get the new version th
 
 - `index.html`: the app
 - `store.js`: saves cards on the device
+- `card.js`, `card.css`, `room.svg`: the page behind a shared card link
+- `c/`: published cards
 - `sw.js`, `manifest.webmanifest`: offline use and installing
 - `icons/`: app icons and the link preview picture
 - `vendor/`: PDF.js 3.11.174, Public Sans and Permanent Marker, with their licenses
