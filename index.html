@@ -137,8 +137,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 #view{position:relative;touch-action:none;overflow:hidden;perspective:1300px;cursor:grab;user-select:none;-webkit-user-select:none}
 #view:active{cursor:grabbing}
 #card{position:absolute;left:50%;top:46%;transform-style:preserve-3d;will-change:transform}
-#card>div{position:absolute;inset:0;border-radius:4.5%/3.2%}
-#card.ls>div{border-radius:3.2%/4.5%}
+#card>div{position:absolute;inset:0;border-radius:var(--cr)}
 .ply{background:#a39c8d}.ply:nth-child(even){background:#c3bcad}
 .face{overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#bdb6a7}
 .face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none;pointer-events:none}
@@ -198,7 +197,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <style>
 .sheet{width:min(680px,100vw);max-width:none;max-height:min(94%,900px);background:var(--panel);border-radius:14px;overflow:auto;overscroll-behavior:contain}
 .sheet>.bar{position:sticky;top:0;background:var(--panel);display:flex;gap:8px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--rule);z-index:2}
-.bar h2{font-size:24px;margin-right:auto}
+.bar h2{font-size:24px;margin-right:auto}.bar button{white-space:nowrap}@media(max-width:480px){.bar{gap:6px}.bar h2{font-size:20px}.bar button{padding:0 11px}}
 #ed form{padding:18px 20px 24px;display:grid;gap:22px}
 #ed label{display:grid;gap:5px;font-weight:500}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.w{grid-column:1/-1}
@@ -217,6 +216,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 .err{color:#ffb4ae;margin:0;font-weight:500}
 #st{width:min(900px,100vw)}#sbox{position:relative;margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none}
 #sbox canvas{display:block;width:100%;height:100%}#sbox svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.corners input{flex:1 1 140px;max-width:260px;min-height:44px;padding:0;border:0;background:none;accent-color:#d9302a}
 #sbox circle{fill:#d9302a40;stroke:#fff;stroke-width:3;cursor:move}
 #swrap{padding:22px;background:#0d0e10;overflow:hidden}
 #fl ul{list-style:none;margin:0;padding:8px 20px 20px}#fl li button{width:100%;justify-content:flex-start;text-align:left;padding:8px;margin-bottom:6px}
@@ -239,6 +239,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <div class="side"><div class="pic" id="pf">Front of the card</div><label class="btn"><span>Front photo</span><input type="file" id="ff" accept="image/*"></label></div>
 <div class="side"><div class="pic" id="pb">Back (optional). Without one, the back shows printed card stock with the kit details.</div><label class="btn"><span>Back photo</span><input type="file" id="fb" accept="image/*"></label><button type="button" id="rb" hidden>Remove back</button></div>
 </div>
+<div class="row corners" id="ecor"></div>
 <div class="two">
 <label class="w">Kit name<input id="k-name" name="name" maxlength="120" autocomplete="off"></label>
 <label>Grade<input id="k-grade" name="grade" list="grades" maxlength="30" autocomplete="off"></label>
@@ -262,7 +263,9 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 
 <dialog id="st" class="sheet" aria-labelledby="sth"><div class="bar"><h2 id="sth">Line up the corners</h2><button id="srot">Rotate</button><button id="scan">Cancel</button><button id="sok" class="go">Use this</button></div>
 <div id="swrap"><div id="sbox"><canvas id="sc"></canvas><svg id="ss"></svg></div></div>
-<p style="margin:0;padding:14px 20px">Drag each dot to a corner of the card. Tilted photos get straightened. If the art is sideways or upside down, press Rotate first.</p></dialog>
+<div style="padding:14px 20px 18px;display:grid;gap:12px"><div class="row"><button id="sauto">Auto-crop</button><button id="sall">Whole photo</button></div>
+<div class="row corners" id="scor"></div>
+<p id="smsg" role="status" style="margin:0"></p></div></dialog>
 
 <dialog id="fl" class="sheet" aria-labelledby="flh"><div class="bar"><h2 id="flh">Find a card</h2><button id="flc">Close</button></div><div class="q"><input id="fq" type="search" aria-label="Search by name, grade or series" placeholder="Name, grade or series"></div><ul id="fli"></ul></dialog>
 
@@ -319,7 +322,7 @@ const place=()=>{slot.clear();const late=[];for(const c of [...cards].sort((a,b)
 const free=()=>{let i=0;while(slot.has(i))i++;return i};
 const pageCount=()=>{let n=Math.max(4,Math.floor(Math.max(-1,...slot.keys())/9)+2);return n+n%2};
 const maxK=()=>spread?pageCount()/2-1:pageCount()-1;
-const holder=c=>el('i',{className:c.land?'land':''},el('img',{src:src(c.front),alt:'',draggable:false}));
+const holder=c=>{const i=el('i',{className:c.land?'land':''},el('img',{src:src(c.front),alt:'',draggable:false}));i.style.borderRadius=curve(c,true);return i};
 function pageEl(p,left){
   const d=el('div',{className:'page'+(left?' l':'')});
   for(let i=0;i<9;i++){const n=p*9+i,c=slot.get(n),b=el('button',{className:'pocket'+(c?' full':'')});b.dataset.n=n;
@@ -419,7 +422,7 @@ $('stage').addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){SP.set
   if(pz||e.button||g||ghost)return;const p=e.target.closest('.pocket');rv=null;const bg=!e.target.closest('#bind')||e.target===$('bind');g={rot:!busy&&(k<0||(bg&&!arrange)),lx:e.clientX,ly:e.clientY,t:0,id:e.pointerId,x:e.clientX,y:e.clientY,p,n:p?+p.dataset.n:null,moved:false};try{$('stage').setPointerCapture(e.pointerId)}catch{}});
 $('stage').addEventListener('pointermove',e=>{if(SP.has(e.pointerId))SP.set(e.pointerId,[e.clientX,e.clientY]);if(pz){if(SP.size===2)zoomTo(pz.z*gap()/pz.d);return}if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
   if(!g.moved&&Math.hypot(dx,dy)>9){g.moved=true;
-    if(g.rot){}else if(arrange&&g.p&&slot.has(g.n)){const c=slot.get(g.n),r=g.p.getBoundingClientRect();pick=g.n;g.p.classList.add('pick');ghost=el('div',{id:'ghost',className:c.land?'land':''},el('img',{src:src(c.front),alt:''}));ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';document.body.append(ghost)}
+    if(g.rot){}else if(arrange&&g.p&&slot.has(g.n)){const c=slot.get(g.n),r=g.p.getBoundingClientRect();pick=g.n;g.p.classList.add('pick');ghost=el('div',{id:'ghost',className:c.land?'land':''},el('img',{src:src(c.front),alt:''}));ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';ghost.style.borderRadius=curve(c,true);document.body.append(ghost)}
     else if(Math.abs(dx)>Math.abs(dy))g.leaf=startLeaf(dx<0?1:-1)}
   if(g.rot&&g.moved&&!busy){const ax=e.clientX-g.lx,ay=e.clientY-g.ly;rv={x:-ay*.35,y:ax*.4};RX+=rv.x;RY+=rv.y;limit();pose(k<0?0:1);g.t=performance.now()}g.lx=e.clientX;g.ly=e.clientY;
   if(ghost){at=[e.clientX,e.clientY];ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px';
@@ -445,7 +448,7 @@ const ro=new ResizeObserver(()=>render());ro.observe($('stage'));
 
 /* ---------- 3D inspector ---------- */
 let cur=null,S,aim,vel,raf=0,moving=false,CW=0,CH=0;const home=()=>({x:0,y:0,s:1,p:0,w:0});
-function sizeCard(){const v=$('view'),W=v.clientWidth,H=v.clientHeight-70,r=cur.land?88/63:63/88;CW=Math.min(W*.74,H*.86*r);CH=CW/r;$('card').style.cssText=`width:${CW}px;height:${CH}px;margin:${-CH/2}px 0 0 ${-CW/2}px`}
+function sizeCard(){const v=$('view'),W=v.clientWidth,H=v.clientHeight-70,r=cur.land?88/63:63/88;CW=Math.min(W*.74,H*.86*r);CH=CW/r;$('card').style.cssText=`--cr:${curve(cur,!cur.land)};width:${CW}px;height:${CH}px;margin:${-CH/2}px 0 0 ${-CW/2}px`}
 function buildCard(){const c=$('card');c.replaceChildren();c.className=cur.land?'ls':'';const T=7;
   for(let i=0;i<7;i++){const d=el('div',{className:'ply'});d.style.transform=`translateZ(${-T/2+.4+i*(T-.8)/6}px)`;c.append(d)}
   const lay=f=>{if(cur.finish==='holo')f.append(el('u',{className:'holo'}));f.append(el('u',{className:'glare'}),el('u',{className:'shade'}));return f};
@@ -528,27 +531,99 @@ const load=u=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerro
 const toBlob=(c,q)=>new Promise((r,j)=>c.toBlob(b=>b?r(b):j(new Error('This photo could not be processed.')),'image/jpeg',q));
 async function raster(file,max){const u=URL.createObjectURL(file);try{const i=await load(u),s=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),c=el('canvas',{});c.width=Math.max(1,Math.round(i.naturalWidth*s));c.height=Math.max(1,Math.round(i.naturalHeight*s));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);return c}finally{URL.revokeObjectURL(u)}}
 let sq=null; // straighten: q = 4 corners as fractions
-async function straighten(file){let img=await raster(file,2200);return new Promise(done=>{
-  let q=[[.1,.1],[.9,.1],[.9,.9],[.1,.9]],hold=-1;const box=$('sbox'),cv=$('sc'),sv=$('ss');
+// corner rounding, as a share of the card's short side
+const COR=.048,cor=c=>Number.isFinite(c?.corner)?clamp(c.corner,0,.15):COR,curve=(c,upright)=>{const q=cor(c)*100,z=q*63/88;return upright?`${q}% / ${z}%`:`${z}% / ${q}%`};
+function cornerCtl(box,v,on){let last=v||COR;const t=el('button',{type:'button',textContent:'Rounded corners'}),g=el('input',{type:'range',min:1,max:12,step:.2,'aria-label':'How rounded the corners are'});box.replaceChildren(t,g);
+  const paint=()=>{t.classList.toggle('on',v>0);t.setAttribute('aria-pressed',v>0);g.hidden=!v;g.value=(v||last)*100};t.onclick=()=>{v=v?0:last;paint();on(v)};g.oninput=()=>{last=v=g.value/100;on(v)};paint()}
+/* Finds a card in a photo. Returns its 4 corners as fractions, clockwise from top left, or null if nothing is convincing.
+   Two ways of guessing (what differs from the background, and long straight edges), one way of scoring, then a fine fit. */
+function findCard(img){
+  const small=max=>{const z=Math.min(1,max/Math.max(img.width,img.height)),w=Math.round(img.width*z),h=Math.round(img.height*z),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.filter='none';x.drawImage(img,0,0,w,h);
+    const d=x.getImageData(0,0,w,h).data,n=w*h,p=new Float32Array(n*3),t=new Float32Array(n*3);for(let i=0;i<n;i++)for(let k=0;k<3;k++)p[i*3+k]=d[i*4+k];
+    for(const[a,b]of[[3,w],[w*3,h]]){for(let i=0;i<n*3;i++){const q=a===3?((i/3|0)%w):((i/3|0)/w|0);t[i]=(p[q?i-a:i]+2*p[i]+p[q<b-1?i+a:i])/4}p.set(t)} // light blur
+    const gx=new Float32Array(n),gy=new Float32Array(n),m=new Float32Array(n);
+    for(let y=1;y<h-1;y++)for(let X=1;X<w-1;X++){const i=y*w+X;let best=0;for(let k=0;k<3;k++){const u=p[(i+1)*3+k]-p[(i-1)*3+k],v=p[(i+w)*3+k]-p[(i-w)*3+k],g=Math.hypot(u,v);if(g>best){best=g;gx[i]=u;gy[i]=v}}m[i]=best}
+    return{w,h,p,gx,gy,m}};
+  const A=small(300),{w,h,p,gx,gy,m}=A,n=w*h;
+  const sorted=Float32Array.from(m).sort(),T=Math.max(9,Math.min(34,sorted[n*.86|0]));
+  // background colours: up to 4 groups from the rim of the photo
+  const rim=[],b=Math.max(2,Math.round(Math.min(w,h)*.035));for(let y=0;y<h;y++)for(let x=0;x<w;x++)if((x<b||y<b||x>=w-b||y>=h-b)&&(x+y)%2===0)rim.push(y*w+x);
+  let C=[0,.3,.55,.8].map(f=>{const i=rim[rim.length*f|0]*3;return[p[i],p[i+1],p[i+2]]}),N=[];
+  for(let r=0;r<9;r++){const s=C.map(()=>[0,0,0,0]);for(const i of rim){let q=0,d=1e9;C.forEach((c,j)=>{const e=(c[0]-p[i*3])**2+(c[1]-p[i*3+1])**2+(c[2]-p[i*3+2])**2;if(e<d){d=e;q=j}});for(let k=0;k<3;k++)s[q][k]+=p[i*3+k];s[q][3]++}C=C.map((c,j)=>s[j][3]?s[j].slice(0,3).map(v=>v/s[j][3]):c);N=s.map(v=>v[3]/rim.length)}
+  C=C.filter((c,j)=>N[j]>.07);
+  const far=new Float32Array(n);for(let i=0;i<n;i++){let d=1e9;for(const c of C)d=Math.min(d,Math.hypot(c[0]-p[i*3],c[1]-p[i*3+1],c[2]-p[i*3+2]));far[i]=d}
+  const cross=(a,b)=>{const D=a[0]*b[1]-b[0]*a[1];return Math.abs(D)<1e-6?null:[(a[2]*b[1]-b[2]*a[1])/D,(a[0]*b[2]-b[0]*a[2])/D]}; // lines as nx*x+ny*y=r
+  const order=q=>{const cx=q.reduce((s,a)=>s+a[0],0)/4,cy=q.reduce((s,a)=>s+a[1],0)/4;q=[...q].sort((a,b)=>Math.atan2(a[1]-cy,a[0]-cx)-Math.atan2(b[1]-cy,b[0]-cx));let k=0;q.forEach((a,i)=>{if(a[0]+a[1]<q[k][0]+q[k][1])k=i});return[...q.slice(k),...q.slice(0,k)]};
+  const len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  function score(q){
+    let area=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],c=q[(i+2)%4];if(a[0]<-w*.03||a[1]<-h*.03||a[0]>w*1.03||a[1]>h*1.03)return 0;area+=a[0]*b[1]-b[0]*a[1];const u=[a[0]-b[0],a[1]-b[1]],v=[c[0]-b[0],c[1]-b[1]],cs=(u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)+1e-6);if(Math.abs(cs)>.5)return 0;if(u[0]*v[1]-u[1]*v[0]>0)return 0}
+    area=Math.abs(area)/2/n;if(area<.05||area>.985)return 0;
+    const s=[0,1,2,3].map(i=>len(q[i],q[(i+1)%4])),o1=Math.min(s[0],s[2])/Math.max(s[0],s[2]),o2=Math.min(s[1],s[3])/Math.max(s[1],s[3]);if(o1<.6||o2<.6)return 0;
+    const a=(s[0]+s[2])/2,b2=(s[1]+s[3])/2,ratio=Math.min(a,b2)/Math.max(a,b2),cx=(q[0][0]+q[2][0])/2,cy=(q[0][1]+q[2][1])/2,sides=[];let bg=0,all=0;
+    for(let i=0;i<4;i++){const A0=q[i],B=q[(i+1)%4],L=s[i],dx=(B[0]-A0[0])/L,dy=(B[1]-A0[1])/L;let nx=dy,ny=-dx;if((A0[0]-cx)*nx+(A0[1]-cy)*ny<0){nx=-nx;ny=-ny}let on=0,ct=0,c=0;
+      for(let t=.09;t<=.91;t+=.82/30){const x=A0[0]+dx*L*t,y=A0[1]+dy*L*t;c++;let hit=0;for(let k=-2;k<=2&&!hit;k++){const X=Math.round(x+nx*k),Y=Math.round(y+ny*k);if(X<1||Y<1||X>=w-1||Y>=h-1)continue;const j=Y*w+X;if(m[j]>T&&Math.abs(gx[j]*nx+gy[j]*ny)>.82*m[j])hit=1}on+=hit;
+        const xo=Math.round(x+nx*4),yo=Math.round(y+ny*4),xi=Math.round(x-nx*4),yi=Math.round(y-ny*4);if(xo>=0&&yo>=0&&xo<w&&yo<h&&xi>=0&&yi>=0&&xi<w&&yi<h){const O=yo*w+xo,I=yi*w+xi;if(Math.hypot(p[O*3]-p[I*3],p[O*3+1]-p[I*3+1],p[O*3+2]-p[I*3+2])>15)ct++;all++;if(far[O]<34)bg++;}}
+      sides.push(.6*on/c+.4*ct/c)}
+    const lo=Math.min(...sides),av=(sides[0]+sides[1]+sides[2]+sides[3])/4;
+    return(.5*lo+.5*av)*(.72+.28*(all?bg/all:0))*(.7+.3*Math.min(1,area/.28))*(1-.3*Math.min(1,Math.abs(Math.log(ratio/.716))/.45))}
+  const cand=[];
+  // 1. the largest thing that is not background-coloured
+  for(const thr of[16,26,38,54,75]){const seen=new Uint8Array(n);let big=[];const st=new Int32Array(n);
+    for(let i=0;i<n;i++){if(seen[i]||far[i]<thr)continue;let k=0;const comp=[];st[k++]=i;seen[i]=1;while(k){const j=st[--k],x=j%w;comp.push(j);for(const q of[x?j-1:-1,x<w-1?j+1:-1,j-w,j+w])if(q>=0&&q<n&&!seen[q]&&far[q]>=thr){seen[q]=1;st[k++]=q}}if(comp.length>big.length)big=comp}
+    if(big.length<n*.04)continue;
+    // hull, trimming thin whiskers by row and column first
+    const pts=[],R=new Map();for(const j of big){const y=j/w|0,x=j%w,r=R.get(y);if(!r)R.set(y,[x,x]);else{if(x<r[0])r[0]=x;if(x>r[1])r[1]=x}}for(const[y,[a,c]]of R){pts.push([a,y],[c,y])}
+    pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const turn=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),half=P=>{const H=[];for(const a of P){while(H.length>1&&turn(H.at(-2),H.at(-1),a)<=0)H.pop();H.push(a)}H.pop();return H};
+    const H=[...half(pts),...half([...pts].reverse())];if(H.length<4)continue;
+    // smallest turned rectangle around it, then the four sides fitted on their own
+    let best=null;for(let i=0;i<H.length;i++){const a=H[i],b=H[(i+1)%H.length],L=len(a,b);if(L<2)continue;const u=[(b[0]-a[0])/L,(b[1]-a[1])/L];let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const c of H){const X=c[0]*u[0]+c[1]*u[1],Y=-c[0]*u[1]+c[1]*u[0];x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y)}const ar=(x1-x0)*(y1-y0);if(!best||ar<best.ar)best={ar,u,x0,x1,y0,y1}}
+    const{u,x0,x1,y0,y1}=best,back=(X,Y)=>[X*u[0]-Y*u[1],X*u[1]+Y*u[0]];cand.push(order([back(x0,y0),back(x1,y0),back(x1,y1),back(x0,y1)]));
+    let q=[0,1,2,3].map(k=>H.reduce((b,a)=>{const X=a[0]*u[0]+a[1]*u[1],Y=-a[0]*u[1]+a[1]*u[0],v=(k===0||k===3?-X:X)+(k<2?-Y:Y);return v>b[0]?[v,a]:b},[-1e9])[1]);cand.push(order(q))}
+  // 2. long straight edges, combined into four-sided shapes
+  const AN=90,D=Math.ceil(Math.hypot(w,h)),acc=new Float32Array(AN*(2*D+1)),cs=[],sn=[];for(let a=0;a<AN;a++){cs.push(Math.cos(a*Math.PI/AN));sn.push(Math.sin(a*Math.PI/AN))}
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const j=y*w+x;if(m[j]<=T)continue;const a0=Math.round(Math.atan2(gy[j],gx[j])/Math.PI*AN);for(let k=-3;k<=3;k++){const a=((a0+k)%AN+AN)%AN;acc[a*(2*D+1)+D+Math.round(x*cs[a]+y*sn[a])]+=1}}
+  const lines=[];for(let k=0;k<18;k++){let bi=0,bv=0;for(let i=0;i<acc.length;i++)if(acc[i]>bv){bv=acc[i];bi=i}if(bv<Math.min(w,h)*.16)break;const a=bi/(2*D+1)|0,r=bi%(2*D+1)-D;lines.push([cs[a],sn[a],r,a]);for(let i=-5;i<=5;i++){const aa=a+i,fl=aa<0||aa>=AN,q=(aa+AN)%AN;for(let o=-4;o<=4;o++){const R=(fl?-r:r)+o;if(R>=-D&&R<=D)acc[q*(2*D+1)+D+R]=0}}}
+  const pairs=[],ad=(a,b)=>{const d=Math.abs(a-b);return Math.min(d,AN-d)};for(let i=0;i<lines.length;i++)for(let j=i+1;j<lines.length;j++)if(ad(lines[i][3],lines[j][3])<=9)pairs.push([lines[i],lines[j]]);
+  for(let i=0;i<pairs.length;i++)for(let j=i+1;j<pairs.length;j++){if(ad(pairs[i][0][3],pairs[j][0][3])<28)continue;const[a,c]=pairs[i],[b,d]=pairs[j],q=[cross(a,b),cross(b,c),cross(c,d),cross(d,a)];if(q.every(Boolean))cand.push(order(q))}
+  // fine fit: slide each side to the strongest edge nearby and refit a straight line, leaving out the rounded corners
+  const refine=(q,G,reach)=>{const cx=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4,cy=(q[0][1]+q[1][1]+q[2][1]+q[3][1])/4,L=[];
+    for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],l=len(a,b),dx=(b[0]-a[0])/l,dy=(b[1]-a[1])/l;let nx=dy,ny=-dx;if((a[0]-cx)*nx+(a[1]-cy)*ny<0){nx=-nx;ny=-ny}let P=[];
+      for(let t=.1;t<=.9;t+=.01){const x=a[0]+dx*l*t,y=a[1]+dy*l*t;let bv=0,bk=null;for(let k=-reach;k<=reach;k+=.5){const X=Math.round(x+nx*k),Y=Math.round(y+ny*k);if(X<1||Y<1||X>=G.w-1||Y>=G.h-1)continue;const j=Y*G.w+X,v=Math.abs(G.gx[j]*nx+G.gy[j]*ny)*(1-.45*Math.abs(k)/reach);if(v>bv){bv=v;bk=k}}if(bk!==null&&bv>7)P.push([l*t,bk])}
+      if(P.length<12){L.push([nx,ny,a[0]*nx+a[1]*ny]);continue}let sl=0,ic=0;for(let r=0;r<5;r++){const N=P.length;let sx=0,sy=0,xx=0,xy=0;for(const[X,Y]of P){sx+=X;sy+=Y;xx+=X*X;xy+=X*Y}const den=N*xx-sx*sx;if(Math.abs(den)<1e-6)break;sl=(N*xy-sx*sy)/den;ic=(sy-sl*sx)/N;const e=P.map(([X,Y])=>Math.abs(Y-sl*X-ic)),s2=[...e].sort((a,b)=>a-b)[N*.6|0]+.6,K=P.filter((_,i)=>e[i]<=s2*1.5);if(K.length<12||K.length===N)break;P=K}
+      const p0=[a[0]+nx*ic,a[1]+ny*ic],p1=[b[0]+nx*(ic+sl*l),b[1]+ny*(ic+sl*l)],ll=len(p0,p1),mx=(p1[1]-p0[1])/ll,my=-(p1[0]-p0[0])/ll;L.push([mx,my,p0[0]*mx+p0[1]*my])}
+    const o=[cross(L[3],L[0]),cross(L[0],L[1]),cross(L[1],L[2]),cross(L[2],L[3])];return o.every((c,i)=>c&&len(c,q[i])<reach*4+3)?o:q};
+  let top=cand.map(q=>[score(q),q]).filter(a=>a[0]>.25).sort((a,b)=>b[0]-a[0]).slice(0,40);if(!top.length)return null;
+  top=top.flatMap(([v,q])=>{const r=order(refine(q,A,4));return[[v,q],[score(r),r]]}).sort((a,b)=>b[0]-a[0]);
+  const[v,q]=top[0];findCard.last=v;if(v<.68)return null;
+  const B=small(1000),z=B.w/w,o=refine(q.map(a=>[a[0]*z,a[1]*z]),B,5);
+  return order(o).map(([x,y])=>[Math.min(1,Math.max(0,x/B.w)),Math.min(1,Math.max(0,y/B.h))])}
+async function straighten(file,corner=COR){let img=await raster(file,2200);return new Promise(done=>{
+  let q=[[.1,.1],[.9,.1],[.9,.9],[.1,.9]],hold=-1,touched=false,live=true;const box=$('sbox'),cv=$('sc'),sv=$('ss');
   const fit=()=>{const W=$('swrap').clientWidth-44,H=innerHeight*.58,s=Math.min(W/img.width,H/img.height);box.style.width=img.width*s+'px';box.style.height=img.height*s+'px'};
   const paint=()=>{cv.width=img.width;cv.height=img.height;cv.getContext('2d').drawImage(img,0,0)};
-  const lines=()=>{const w=box.clientWidth,h=box.clientHeight,p=q.map(([x,y])=>[x*w,y*h]);sv.innerHTML=`<path d="M0 0H${w}V${h}H0zM${p.map(a=>a.join(' ')).join('L')}z" fill="#0009" fill-rule="evenodd"/><path d="M${p.map(a=>a.join(' ')).join('L')}z" fill="none" stroke="#fff" stroke-width="2"/>`+p.map(a=>`<circle cx="${a[0]}" cy="${a[1]}" r="17"/>`).join('')};
+  const lines=()=>{const w=box.clientWidth,h=box.clientHeight,p=q.map(([x,y])=>[x*w,y*h]),m=unit(p),wide=len2(p[0],p[1])+len2(p[3],p[2])>len2(p[0],p[3])+len2(p[1],p[2]),rx=corner*(wide?63/88:1),ry=corner*(wide?1:63/88);let d='';
+    const pts=[];if(!corner||!m)pts.push(...p);else for(const[cx,cy,f]of[[rx,ry,180],[1-rx,ry,270],[1-rx,1-ry,0],[rx,1-ry,90]])for(let i=0;i<=8;i++){const t=(f+i*11.25)*Math.PI/180;pts.push(m(cx+Math.cos(t)*rx,cy+Math.sin(t)*ry))}
+    d=pts.map(a=>a[0].toFixed(1)+' '+a[1].toFixed(1)).join('L');sv.innerHTML=`<path d="M0 0H${w}V${h}H0zM${d}z" fill="#0009" fill-rule="evenodd"/><path d="M${d}z" fill="none" stroke="#fff" stroke-width="2"/>`+p.map(a=>`<circle cx="${a[0]}" cy="${a[1]}" r="17"/>`).join('')};
   const re=()=>{fit();lines()};
   const at=e=>{const r=box.getBoundingClientRect();return[clamp((e.clientX-r.x)/r.width,0,1),clamp((e.clientY-r.y)/r.height,0,1)]};
   let off=[0,0];
-  $('swrap').onpointerdown=e=>{const a=at(e),w=box.clientWidth,h=box.clientHeight;let b=1e9;q.forEach((c,i)=>{const d=Math.hypot((c[0]-a[0])*w,(c[1]-a[1])*h);if(d<b){b=d;hold=i}});if(b>70){hold=-1;return}off=[q[hold][0]-a[0],q[hold][1]-a[1]];$('swrap').setPointerCapture(e.pointerId);e.preventDefault()};
+  $('swrap').onpointerdown=e=>{const a=at(e),w=box.clientWidth,h=box.clientHeight;let b=1e9;q.forEach((c,i)=>{const d=Math.hypot((c[0]-a[0])*w,(c[1]-a[1])*h);if(d<b){b=d;hold=i}});if(b>70){hold=-1;return}touched=true;off=[q[hold][0]-a[0],q[hold][1]-a[1]];$('swrap').setPointerCapture(e.pointerId);e.preventDefault()};
   $('swrap').onpointermove=e=>{if(hold<0)return;const a=at(e);q[hold]=[clamp(a[0]+off[0],0,1),clamp(a[1]+off[1],0,1)];lines()};
   $('swrap').onpointerup=$('swrap').onpointercancel=()=>hold=-1;
   $('srot').onclick=()=>{const c=el('canvas',{});c.width=img.height;c.height=img.width;const x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(img,0,0);img=c;q=q.map(([a,b])=>[1-b,a]);q=[q[3],q[0],q[1],q[2]];paint();re()};
-  const fin=v=>{removeEventListener('resize',re);$('st').oncancel=null;$('st').close();done(v)};
+  const say=t=>$('smsg').textContent=t,tip='Drag each dot to a corner of the card. If the art is sideways or upside down, press Rotate.';
+  const auto=asked=>{$('sauto').disabled=true;say('Looking for the card');setTimeout(()=>{if(!live)return;let f=null;try{f=findCard(img)}catch{}$('sauto').disabled=false;if(touched&&!asked)return say(tip);if(f){q=f;lines();say('Found the card. Drag any dot to fine-tune it.')}else say('The edges were hard to find. '+(asked?'A plain background that contrasts with the card helps. ':'')+tip)},40)};
+  $('sauto').onclick=()=>auto(true);$('sall').onclick=()=>{touched=true;q=[[0,0],[1,0],[1,1],[0,1]];lines();say('Using the whole photo.')};cornerCtl($('scor'),corner,v=>{corner=v;lines()});
+  const fin=v=>{live=false;removeEventListener('resize',re);$('st').oncancel=null;$('st').close();done(v)};
   $('scan').onclick=()=>fin(null);$('st').oncancel=e=>{e.preventDefault();fin(null)};
-  $('sok').onclick=async()=>{$('sok').disabled=true;try{const o=warp(img,q);fin({blob:await toBlob(o,.9),land:o.width>o.height})}catch(e){toast(e.message);}$('sok').disabled=false};
-  $('st').showModal();paint();re();addEventListener('resize',re)})}
+  $('sok').onclick=async()=>{$('sok').disabled=true;try{const o=warp(img,q);fin({blob:await toBlob(o,.9),land:o.width>o.height,corner})}catch(e){toast(e.message);}$('sok').disabled=false};
+  $('st').showModal();paint();re();auto(false);addEventListener('resize',re)})}
+const len2=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function persp(p){const[[x0,y0],[x1,y1],[x2,y2],[x3,y3]]=p,ax=x1-x2,bx=x3-x2,ay=y1-y2,by=y3-y2,sx=x0-x1+x2-x3,sy=y0-y1+y2-y3,D=ax*by-bx*ay;if(Math.abs(D)<1)return null;const G=(sx*by-bx*sy)/D,K=(ax*sy-sx*ay)/D;return{G,K,a:x1-x0+G*x1,b:x3-x0+K*x3,c:x0,d:y1-y0+G*y1,e:y3-y0+K*y3,f:y0}}
+const unit=p=>{const m=persp(p);return m&&((u,v)=>{const z=m.G*u+m.K*v+1;return[(m.a*u+m.b*v+m.c)/z,(m.d*u+m.e*v+m.f)/z]})};
 function warp(img,q){const p=q.map(([x,y])=>[x*(img.width-1),y*(img.height-1)]),len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   const land=len(p[0],p[1])+len(p[3],p[2])>len(p[0],p[3])+len(p[1],p[2]),W=land?1056:756,H=land?756:1056;
-  const[[x0,y0],[x1,y1],[x2,y2],[x3,y3]]=p,ax=x1-x2,bx=x3-x2,ay=y1-y2,by=y3-y2,sx=x0-x1+x2-x3,sy=y0-y1+y2-y3,D=ax*by-bx*ay;
-  if(Math.abs(D)<1)throw new Error('Those corners do not make a card shape. Spread the dots out.');
-  const G=(sx*by-bx*sy)/D,K=(ax*sy-sx*ay)/D,a=x1-x0+G*x1,b=x3-x0+K*x3,d=y1-y0+G*y1,e=y3-y0+K*y3;
+  const m0=persp(p);if(!m0)throw new Error('Those corners do not make a card shape. Spread the dots out.');const{G,K,a,b,c:x0,d,e,f:y0}=m0;
   const w=img.width,h=img.height,I=img.getContext('2d').getImageData(0,0,w,h).data,c=el('canvas',{});c.width=W;c.height=H;const x=c.getContext('2d'),O=x.createImageData(W,H),o=O.data;
   for(let j=0,n=0;j<H;j++)for(let i=0;i<W;i++,n+=4){const u=(i+.5)/W,v=(j+.5)/H,z=G*u+K*v+1,X=clamp((a*u+b*v+x0)/z,0,w-1.001),Y=clamp((d*u+e*v+y0)/z,0,h-1.001),X0=X|0,Y0=Y|0,f=X-X0,g=Y-Y0,m=(Y0*w+X0)*4,r=Math.min(w-1,X0+1)*4+Y0*w*4,s=Y0+1<h?w*4:0;
     for(let t=0;t<3;t++)o[n+t]=(I[m+t]*(1-f)+I[r+t]*f)*(1-g)+(I[m+s+t]*(1-f)+I[r+s+t]*f)*g;o[n+3]=255}
@@ -557,17 +632,18 @@ function warp(img,q){const p=q.map(([x,y])=>[x*(img.width-1),y*(img.height-1)]),
 /* ---------- editor ---------- */
 const F=['name','grade','scale','series','done','finish','notes','link'];let E=null;
 const item=v=>({id:v,url:src(v)}),fresh=b=>({blob:b,url:URL.createObjectURL(b)});
-function edit(c,pos,focus){if(!assets)return;E={c,pos,front:c?item(c.front):null,land:!!c?.land,back:c?.back?item(c.back):null,photos:(c?.photos||[]).map(item),pages:(c?.pages||[]).map(item),pdf:c?.pdf?{id:c.pdf,name:c.pdfName||'Instructions PDF'}:null};
-  for(const f of F)$('k-'+f).value=c?.[f]||(f==='finish'?'gloss':'');$('edt').textContent=c?'Edit card':'Add a card';$('eerr').hidden=true;$('delr').hidden=!c;$('del').hidden=false;$('dely').hidden=true;paintE();$('ed').showModal();$('ed').scrollTop=0;
+function edit(c,pos,focus){if(!assets)return;E={c,pos,front:c?item(c.front):null,land:!!c?.land,corner:cor(c),back:c?.back?item(c.back):null,photos:(c?.photos||[]).map(item),pages:(c?.pages||[]).map(item),pdf:c?.pdf?{id:c.pdf,name:c.pdfName||'Instructions PDF'}:null};
+  for(const f of F)$('k-'+f).value=c?.[f]||(f==='finish'?'gloss':'');$('edt').textContent=c?'Edit card':'Add a card';$('eerr').hidden=true;$('delr').hidden=!c;$('del').hidden=false;$('dely').hidden=true;paintE();round(E.corner);$('ed').showModal();$('ed').scrollTop=0;
   if(focus){const t=$(focus);t.scrollIntoView({block:'center'});t.focus({preventScroll:true})}}
-function paintE(){const pic=(b,v,t)=>b.replaceChildren(v?el('img',{src:v.url,alt:''}):t);
+function paintE(){const pic=(b,v,t)=>b.replaceChildren(v?el('img',{src:v.url,alt:'',onload(){this.style.borderRadius=curve(E,this.naturalWidth<this.naturalHeight)}}):t);
   pic($('pf'),E.front,'Front of the card');pic($('pb'),E.back,'Back (optional). Without one, the back shows card stock with the kit details.');$('rb').hidden=!E.back;
   const th=(b,list,w)=>b.replaceChildren(...list.map((v,i)=>el('div',{},el('img',{src:v.url,alt:`${w} ${i+1}`}),el('div',{className:'row'},...(i?[el('button',{type:'button',textContent:'Earlier','aria-label':`Move ${w} ${i+1} earlier`,onclick:()=>{list.splice(i-1,0,list.splice(i,1)[0]);paintE()}})]:[]),el('button',{type:'button',textContent:'Remove','aria-label':`Remove ${w} ${i+1}`,onclick:()=>{list.splice(i,1);paintE()}})))));
   th($('tp'),E.photos,'build photo');th($('tg'),E.pages,'instruction page');$('pdfr').hidden=!E.pdf;$('pdfn').textContent=E.pdf?.name||''}
 const fail=m=>{const p=$('eerr');p.textContent=m;p.hidden=!m;if(m)p.scrollIntoView({block:'center'})};
 const onfile=(id,f)=>$(id).onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;fail('');const mine=E;try{await f(fs)}catch(x){fail(x.message)}if(E===mine)paintE()};
-onfile('ff',async([f])=>{const r=await straighten(f);if(r){E.front=fresh(r.blob);E.land=r.land}});
-onfile('fb',async([f])=>{const r=await straighten(f);if(r)E.back=fresh(r.blob)});
+const round=v=>{E.corner=v;cornerCtl($('ecor'),v,x=>{E.corner=x;shapeE()});shapeE()},shapeE=()=>{for(const i of document.querySelectorAll('#pf img,#pb img'))i.style.borderRadius=curve(E,i.naturalWidth<i.naturalHeight)};
+onfile('ff',async([f])=>{const r=await straighten(f,E.corner);if(r){E.front=fresh(r.blob);E.land=r.land;round(r.corner)}});
+onfile('fb',async([f])=>{const r=await straighten(f,E.corner);if(r){E.back=fresh(r.blob);round(r.corner)}});
 const many=(key,max)=>async fs=>{const t=E;for(const f of fs){t[key].push(fresh(await toBlob(await raster(f,max),.86)));if(E===t)paintE()}};
 onfile('fp',many('photos',2000));onfile('fg',many('pages',2400));
 onfile('fm',async([f])=>{if(f.size>32*1048576)throw new Error('That PDF is over the 32 MB limit. Paste a link to it, or upload photos of the pages.');E.pdf={blob:f.type==='application/pdf'?f:new Blob([f],{type:'application/pdf'}),name:f.name.slice(0,120)}});
@@ -583,7 +659,7 @@ $('ef').onsubmit=async ev=>{ev.preventDefault();if(saving)return;const v=Object.
   try{let n=0;for(const x of todo){lock(true,`Uploading ${++n} of ${todo.length}`);x.id=(await assets.upload(x.blob)).id}lock(true,'Saving');
     const id=E.c?.id||'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),now=E.c&&cards.find(c=>c.id===E.c.id);
     let pos=now?.pos??E.c?.pos??E.pos;if(pos==null||(!E.c&&slot.has(pos)))pos=free();
-    const doc={...v,front:E.front.id,land:E.land,back:E.back?.id||null,photos:E.photos.map(x=>x.id),pages:E.pages.map(x=>x.id),pdf:E.pdf?.id||null,pdfName:E.pdf?.name||null,pos,created:E.c?.created||Date.now()};
+    const doc={...v,front:E.front.id,land:E.land,corner:E.corner,back:E.back?.id||null,photos:E.photos.map(x=>x.id),pages:E.pages.map(x=>x.id),pdf:E.pdf?.id||null,pdfName:E.pdf?.name||null,pos,created:E.c?.created||Date.now()};
     await db.doc('cards/'+id).set(doc);const old=idsOf(E.c),keep=new Set(idsOf(doc)),was=E.c,c={id,...doc};
     cards=[...cards.filter(x=>x.id!==id),c];place();lock(false);$('ed').close();
     if(!was){const p=Math.floor(pos/9);k=spread?p>>1:p}render();
@@ -657,7 +733,7 @@ $('bkf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
 $('bky').onclick=async()=>{const{m,d}=bk,map=new Map(),files=new Map(d.files.map(f=>[f.id,f]));let n=0;$('lerr').hidden=true;
   const need=async id=>{if(!id)return null;if(map.has(id))return map.get(id);const f=files.get(id),get=f&&m.get(f.name);if(!get)return null;const type=/^(image\/(jpeg|png|webp|gif)|application\/pdf)$/.test(f.type)?f.type:'image/jpeg',v=(await assets.upload(await get(type))).id;map.set(id,v);return v},all=async a=>{const o=[];for(const i of Array.isArray(a)?a:[]){const v=await need(i);if(v)o.push(v)}return o},str=(v,l)=>typeof v==='string'?v.slice(0,l):'';
   try{for(const c of d.cards){bkBusy(true,`Restoring ${++n} of ${d.cards.length}`);const front=await need(c.front),name=str(c.name,120);if(!front||!name)continue;const id=/^[\w-]{1,60}$/.test(c.id)?c.id:'c'+Date.now().toString(36)+n,old=cards.find(x=>x.id===id);let pos=Number.isInteger(c.pos)&&c.pos>=0&&c.pos<9000?c.pos:free();if(slot.has(pos)&&slot.get(pos).id!==id)pos=old?old.pos:free();
-      const doc={name,grade:str(c.grade,30),scale:str(c.scale,20),series:str(c.series,120),done:str(c.done,10),finish:['gloss','matte','holo'].includes(c.finish)?c.finish:'gloss',notes:str(c.notes,4000),link:okLink(c.link)?c.link:'',front,land:!!c.land,back:await need(c.back),photos:await all(c.photos),pages:await all(c.pages),pdf:await need(c.pdf),pdfName:str(c.pdfName,120)||null,pos,created:+c.created||Date.now()};
+      const doc={name,grade:str(c.grade,30),scale:str(c.scale,20),series:str(c.series,120),done:str(c.done,10),finish:['gloss','matte','holo'].includes(c.finish)?c.finish:'gloss',notes:str(c.notes,4000),link:okLink(c.link)?c.link:'',front,land:!!c.land,corner:cor(c),back:await need(c.back),photos:await all(c.photos),pages:await all(c.pages),pdf:await need(c.pdf),pdfName:str(c.pdfName,120)||null,pos,created:+c.created||Date.now()};
       const was=idsOf(old);await db.doc('cards/'+id).set(doc);cards=[...cards.filter(x=>x.id!==id),{id,...doc}];place();sweep(was)}
     const b=d.binder||{},cv=await need(b.cover?.id),l=b.label,next={title:str(b.title,50)||cfg.title,fabric:FABS[b.fabric]?b.fabric:'Charcoal',cover:cv?{id:cv,fit:b.cover.fit==='full'?'full':'frame'}:null,label:l?{a:str(l.a,40),b:str(l.b,60),pen:PENS.includes(l.pen)?l.pen:PENS[0],ink:(Array.isArray(l.ink)?l.ink:[]).filter(q=>typeof q?.d==='string'&&typeof q.c==='string').map(q=>({d:q.d,c:q.c}))}:null},was=cfg.cover?.id;
     if(!next.label)delete next.label;await saveCfg(next);if(was)sweep([was]);bk=null;bkAsk(false);bkBusy(false,'Save your cards, photos and binder style in one file.');$('ld').close();toast(`Restored ${n} ${n===1?'card':'cards'}.`)}
@@ -681,9 +757,9 @@ async function sharePic(o){const c=o.c,W=1600,H=900,cv=el('canvas',{width:W,heig
   const rr=(a,b,w,h,q)=>{x.beginPath();x.roundRect(a,b,w,h,q)},shadow=on=>{x.shadowColor=on?'#000000b0':'transparent';x.shadowBlur=on?38:0;x.shadowOffsetY=on?20:0};
   const cover=(i,a,b,w,h,q)=>{const iw=i.naturalWidth,ih=i.naturalHeight,z=Math.max(w/iw,h/ih);shadow(true);rr(a,b,w,h,q);x.fillStyle='#17181b';x.fill();shadow(false);x.save();rr(a,b,w,h,q);x.clip();x.drawImage(i,a+(w-iw*z)/2,b+(h-ih*z)/2,iw*z,ih*z);x.restore()};
   let L=84;const Rr=W-84;
-  if(card){const some=ph.length,h=c.land?(some?430:500):(some?680:720),w=c.land?h*88/63:h*63/88,cx=L+w/2+14,cy=H/2;x.save();x.translate(cx,cy);x.rotate(-.045);
-    shadow(true);rr(-w/2+5,-h/2+6,w,h,w*.04);x.fillStyle='#a39c8d';x.fill();shadow(false);cover(card,-w/2,-h/2,w,h,w*.04);
-    if(c.finish!=='matte'){rr(-w/2,-h/2,w,h,w*.04);const g=x.createLinearGradient(-w/2,-h/2,w/2,h/2);g.addColorStop(0,'#ffffff40');g.addColorStop(.32,'#ffffff00');g.addColorStop(.7,'#ffffff00');g.addColorStop(.84,'#ffffff24');g.addColorStop(1,'#ffffff00');x.fillStyle=g;x.fill()}
+  if(card){const some=ph.length,h=c.land?(some?430:500):(some?680:720),w=c.land?h*88/63:h*63/88,cr=Math.min(w,h)*cor(c),cx=L+w/2+14,cy=H/2;x.save();x.translate(cx,cy);x.rotate(-.045);
+    shadow(true);rr(-w/2+5,-h/2+6,w,h,cr);x.fillStyle='#a39c8d';x.fill();shadow(false);cover(card,-w/2,-h/2,w,h,cr);
+    if(c.finish!=='matte'){rr(-w/2,-h/2,w,h,cr);const g=x.createLinearGradient(-w/2,-h/2,w/2,h/2);g.addColorStop(0,'#ffffff40');g.addColorStop(.32,'#ffffff00');g.addColorStop(.7,'#ffffff00');g.addColorStop(.84,'#ffffff24');g.addColorStop(1,'#ffffff00');x.fillStyle=g;x.fill()}
     x.restore();L+=w+92}
   const w=Rr-L,info=[c.series,c.done&&'Finished '+day(c.done)].filter(Boolean),m=meta(c);x.textBaseline='alphabetic';
   const title=(size,max)=>{x.font=`700 ${size}px ${SF}`;return wrap(x,c.name,w,max)};
