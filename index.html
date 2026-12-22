@@ -236,10 +236,9 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <form id="ef" novalidate>
 <p class="err" id="eerr" role="alert" hidden></p>
 <div class="sides">
-<div class="side"><div class="pic" id="pf">Front of the card</div><label class="btn"><span>Front photo</span><input type="file" id="ff" accept="image/*"></label></div>
-<div class="side"><div class="pic" id="pb">Back (optional). Without one, the back shows printed card stock with the kit details.</div><label class="btn"><span>Back photo</span><input type="file" id="fb" accept="image/*"></label><button type="button" id="rb" hidden>Remove back</button></div>
+<div class="side"><div class="pic" id="pf">Front of the card</div><button type="button" id="ef1" hidden>Edit photo</button><label class="btn"><span id="ft">Front photo</span><input type="file" id="ff" accept="image/*"></label></div>
+<div class="side"><div class="pic" id="pb">Back (optional). Without one, the back shows printed card stock with the kit details.</div><button type="button" id="eb1" hidden>Edit photo</button><label class="btn"><span id="bt">Back photo</span><input type="file" id="fb" accept="image/*"></label><button type="button" id="rb" hidden>Remove back</button></div>
 </div>
-<div class="row corners" id="ecor"></div>
 <div class="two">
 <label class="w">Kit name<input id="k-name" name="name" maxlength="120" autocomplete="off"></label>
 <label>Grade<input id="k-grade" name="grade" list="grades" maxlength="30" autocomplete="off"></label>
@@ -529,7 +528,7 @@ async function manual(c){const run=++mrun,box=$('pages');mz=innerWidth>900?.7:1;
 /* ---------- photos in ---------- */
 const load=u=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error('This photo could not be read. Try saving it as a JPEG or PNG first.'));i.src=u});
 const toBlob=(c,q)=>new Promise((r,j)=>c.toBlob(b=>b?r(b):j(new Error('This photo could not be processed.')),'image/jpeg',q));
-async function raster(file,max){const u=URL.createObjectURL(file);try{const i=await load(u),s=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),c=el('canvas',{});c.width=Math.max(1,Math.round(i.naturalWidth*s));c.height=Math.max(1,Math.round(i.naturalHeight*s));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);return c}finally{URL.revokeObjectURL(u)}}
+async function raster(file,max){const ready=file instanceof HTMLImageElement,u=ready?'':URL.createObjectURL(file);try{const i=ready?file:await load(u),s=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),c=el('canvas',{});c.width=Math.max(1,Math.round(i.naturalWidth*s));c.height=Math.max(1,Math.round(i.naturalHeight*s));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);return c}finally{if(u)URL.revokeObjectURL(u)}}
 let sq=null; // straighten: q = 4 corners as fractions
 // corner rounding, as a share of the card's short side
 const COR=.048,cor=c=>Number.isFinite(c?.corner)?clamp(c.corner,0,.15):COR,curve=(c,upright)=>{const q=cor(c)*100,z=q*63/88;return upright?`${q}% / ${z}%`:`${z}% / ${q}%`};
@@ -597,8 +596,9 @@ function findCard(img){
   const[v,q]=top[0];findCard.last=v;if(v<.68)return null;
   const B=small(1000),z=B.w/w,o=refine(q.map(a=>[a[0]*z,a[1]*z]),B,5);
   return order(o).map(([x,y])=>[Math.min(1,Math.max(0,x/B.w)),Math.min(1,Math.max(0,y/B.h))])}
-async function straighten(file,corner=COR){let img=await raster(file,2200);return new Promise(done=>{
-  let q=[[.1,.1],[.9,.1],[.9,.9],[.1,.9]],hold=-1,touched=false,live=true;const box=$('sbox'),cv=$('sc'),sv=$('ss');
+// again: {q, note} when a photo that was already cropped is opened once more
+async function straighten(file,corner=COR,again=null){let img=await raster(file,2200);return new Promise(done=>{
+  let q=[[.1,.1],[.9,.1],[.9,.9],[.1,.9]],hold=-1,touched=!!again,live=true,turned=false;if(again)q=again.q.map(a=>[...a]);const q0=JSON.stringify(q);$('sth').textContent=again?'Edit photo':'Line up the corners';const box=$('sbox'),cv=$('sc'),sv=$('ss');
   const fit=()=>{const W=$('swrap').clientWidth-44,H=innerHeight*.58,s=Math.min(W/img.width,H/img.height);box.style.width=img.width*s+'px';box.style.height=img.height*s+'px'};
   const paint=()=>{cv.width=img.width;cv.height=img.height;cv.getContext('2d').drawImage(img,0,0)};
   const lines=()=>{const w=box.clientWidth,h=box.clientHeight,p=q.map(([x,y])=>[x*w,y*h]),m=unit(p),wide=len2(p[0],p[1])+len2(p[3],p[2])>len2(p[0],p[3])+len2(p[1],p[2]),rx=corner*(wide?63/88:1),ry=corner*(wide?1:63/88);let d='';
@@ -610,14 +610,14 @@ async function straighten(file,corner=COR){let img=await raster(file,2200);retur
   $('swrap').onpointerdown=e=>{const a=at(e),w=box.clientWidth,h=box.clientHeight;let b=1e9;q.forEach((c,i)=>{const d=Math.hypot((c[0]-a[0])*w,(c[1]-a[1])*h);if(d<b){b=d;hold=i}});if(b>70){hold=-1;return}touched=true;off=[q[hold][0]-a[0],q[hold][1]-a[1]];$('swrap').setPointerCapture(e.pointerId);e.preventDefault()};
   $('swrap').onpointermove=e=>{if(hold<0)return;const a=at(e);q[hold]=[clamp(a[0]+off[0],0,1),clamp(a[1]+off[1],0,1)];lines()};
   $('swrap').onpointerup=$('swrap').onpointercancel=()=>hold=-1;
-  $('srot').onclick=()=>{const c=el('canvas',{});c.width=img.height;c.height=img.width;const x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(img,0,0);img=c;q=q.map(([a,b])=>[1-b,a]);q=[q[3],q[0],q[1],q[2]];paint();re()};
+  $('srot').onclick=()=>{turned=true;const c=el('canvas',{});c.width=img.height;c.height=img.width;const x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(img,0,0);img=c;q=q.map(([a,b])=>[1-b,a]);q=[q[3],q[0],q[1],q[2]];paint();re()};
   const say=t=>$('smsg').textContent=t,tip='Drag each dot to a corner of the card. If the art is sideways or upside down, press Rotate.';
   const auto=asked=>{$('sauto').disabled=true;say('Looking for the card');setTimeout(()=>{if(!live)return;let f=null;try{f=findCard(img)}catch{}$('sauto').disabled=false;if(touched&&!asked)return say(tip);if(f){q=f;lines();say('Found the card. Drag any dot to fine-tune it.')}else say('The edges were hard to find. '+(asked?'A plain background that contrasts with the card helps. ':'')+tip)},40)};
   $('sauto').onclick=()=>auto(true);$('sall').onclick=()=>{touched=true;q=[[0,0],[1,0],[1,1],[0,1]];lines();say('Using the whole photo.')};cornerCtl($('scor'),corner,v=>{corner=v;lines()});
   const fin=v=>{live=false;removeEventListener('resize',re);$('st').oncancel=null;$('st').close();done(v)};
   $('scan').onclick=()=>fin(null);$('st').oncancel=e=>{e.preventDefault();fin(null)};
-  $('sok').onclick=async()=>{$('sok').disabled=true;try{const o=warp(img,q);fin({blob:await toBlob(o,.9),land:o.width>o.height,corner})}catch(e){toast(e.message);}$('sok').disabled=false};
-  $('st').showModal();paint();re();auto(false);addEventListener('resize',re)})}
+  $('sok').onclick=async()=>{$('sok').disabled=true;try{if(again&&!turned&&JSON.stringify(q)===q0)return fin({same:true,corner});const o=warp(img,q);fin({blob:await toBlob(o,.9),land:o.width>o.height,corner,q,turned,orig:!again||turned?await toBlob(img,.86):null})}catch(e){toast(e.message);}$('sok').disabled=false};
+  $('st').showModal();paint();re();if(again)say(again.note||tip);else auto(false);addEventListener('resize',re)})}
 const len2=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function persp(p){const[[x0,y0],[x1,y1],[x2,y2],[x3,y3]]=p,ax=x1-x2,bx=x3-x2,ay=y1-y2,by=y3-y2,sx=x0-x1+x2-x3,sy=y0-y1+y2-y3,D=ax*by-bx*ay;if(Math.abs(D)<1)return null;const G=(sx*by-bx*sy)/D,K=(ax*sy-sx*ay)/D;return{G,K,a:x1-x0+G*x1,b:x3-x0+K*x3,c:x0,d:y1-y0+G*y1,e:y3-y0+K*y3,f:y0}}
 const unit=p=>{const m=persp(p);return m&&((u,v)=>{const z=m.G*u+m.K*v+1;return[(m.a*u+m.b*v+m.c)/z,(m.d*u+m.e*v+m.f)/z]})};
@@ -631,35 +631,38 @@ function warp(img,q){const p=q.map(([x,y])=>[x*(img.width-1),y*(img.height-1)]),
 
 /* ---------- editor ---------- */
 const F=['name','grade','scale','series','done','finish','notes','link'];let E=null;
+const FULL=[[0,0],[1,0],[1,1],[0,1]],unflat=a=>Array.isArray(a)&&a.length===8&&a.every(v=>Number.isFinite(v)&&v>=0&&v<=1)?[0,2,4,6].map(i=>[a[i],a[i+1]]):null,flat=q=>q?q.flat().map(v=>+v.toFixed(5)):null;
 const item=v=>({id:v,url:src(v)}),fresh=b=>({blob:b,url:URL.createObjectURL(b)});
-function edit(c,pos,focus){if(!assets)return;E={c,pos,front:c?item(c.front):null,land:!!c?.land,corner:cor(c),back:c?.back?item(c.back):null,photos:(c?.photos||[]).map(item),pages:(c?.pages||[]).map(item),pdf:c?.pdf?{id:c.pdf,name:c.pdfName||'Instructions PDF'}:null};
+function edit(c,pos,focus){if(!assets)return;E={c,pos,front:c?item(c.front):null,land:!!c?.land,corner:cor(c),back:c?.back?item(c.back):null,frontO:c?.frontO?item(c.frontO):null,frontQ:unflat(c?.frontQ),backO:c?.backO?item(c.backO):null,backQ:unflat(c?.backQ),photos:(c?.photos||[]).map(item),pages:(c?.pages||[]).map(item),pdf:c?.pdf?{id:c.pdf,name:c.pdfName||'Instructions PDF'}:null};
   for(const f of F)$('k-'+f).value=c?.[f]||(f==='finish'?'gloss':'');$('edt').textContent=c?'Edit card':'Add a card';$('eerr').hidden=true;$('delr').hidden=!c;$('del').hidden=false;$('dely').hidden=true;paintE();round(E.corner);$('ed').showModal();$('ed').scrollTop=0;
   if(focus){const t=$(focus);t.scrollIntoView({block:'center'});t.focus({preventScroll:true})}}
 function paintE(){const pic=(b,v,t)=>b.replaceChildren(v?el('img',{src:v.url,alt:'',onload(){this.style.borderRadius=curve(E,this.naturalWidth<this.naturalHeight)}}):t);
-  pic($('pf'),E.front,'Front of the card');pic($('pb'),E.back,'Back (optional). Without one, the back shows card stock with the kit details.');$('rb').hidden=!E.back;
+  pic($('pf'),E.front,'Front of the card');pic($('pb'),E.back,'Back (optional). Without one, the back shows card stock with the kit details.');$('rb').hidden=$('eb1').hidden=!E.back;$('ef1').hidden=!E.front;$('ft').textContent=E.front?'Replace photo':'Front photo';$('bt').textContent=E.back?'Replace photo':'Back photo';
   const th=(b,list,w)=>b.replaceChildren(...list.map((v,i)=>el('div',{},el('img',{src:v.url,alt:`${w} ${i+1}`}),el('div',{className:'row'},...(i?[el('button',{type:'button',textContent:'Earlier','aria-label':`Move ${w} ${i+1} earlier`,onclick:()=>{list.splice(i-1,0,list.splice(i,1)[0]);paintE()}})]:[]),el('button',{type:'button',textContent:'Remove','aria-label':`Remove ${w} ${i+1}`,onclick:()=>{list.splice(i,1);paintE()}})))));
   th($('tp'),E.photos,'build photo');th($('tg'),E.pages,'instruction page');$('pdfr').hidden=!E.pdf;$('pdfn').textContent=E.pdf?.name||''}
 const fail=m=>{const p=$('eerr');p.textContent=m;p.hidden=!m;if(m)p.scrollIntoView({block:'center'})};
 const onfile=(id,f)=>$(id).onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;fail('');const mine=E;try{await f(fs)}catch(x){fail(x.message)}if(E===mine)paintE()};
-const round=v=>{E.corner=v;cornerCtl($('ecor'),v,x=>{E.corner=x;shapeE()});shapeE()},shapeE=()=>{for(const i of document.querySelectorAll('#pf img,#pb img'))i.style.borderRadius=curve(E,i.naturalWidth<i.naturalHeight)};
-onfile('ff',async([f])=>{const r=await straighten(f,E.corner);if(r){E.front=fresh(r.blob);E.land=r.land;round(r.corner)}});
-onfile('fb',async([f])=>{const r=await straighten(f,E.corner);if(r){E.back=fresh(r.blob);round(r.corner)}});
+const round=v=>{E.corner=v;shapeE()},shapeE=()=>{for(const i of document.querySelectorAll('#pf img,#pb img'))i.style.borderRadius=curve(E,i.naturalWidth<i.naturalHeight)};
+const put=(k2,r)=>{if(!r)return;if(!r.same){E[k2]=fresh(r.blob);if(r.orig)E[k2+'O']=fresh(r.orig);E[k2+'Q']=r.q;if(k2==='front')E.land=r.land}round(r.corner);paintE()};
+onfile('ff',async([f])=>put('front',await straighten(f,E.corner)));onfile('fb',async([f])=>put('back',await straighten(f,E.corner)));
+const redo=async k2=>{const v=E[k2],o=E[k2+'O'],q=E[k2+'Q'],mine=E;if(!v)return;fail('');try{const t=o&&q?o:v,i=t.id?await pull(t.id):await load(t.url);const r=await straighten(i,E.corner,o&&q?{q}:{q:FULL,note:'Only the cropped picture was kept for this card, so you can trim, rotate or re-round it. To get back a part that was cut off, choose the photo again.'});if(E===mine)put(k2,r)}catch(x){fail(x.message)}};
+$('ef1').onclick=()=>redo('front');$('eb1').onclick=()=>redo('back');
 const many=(key,max)=>async fs=>{const t=E;for(const f of fs){t[key].push(fresh(await toBlob(await raster(f,max),.86)));if(E===t)paintE()}};
 onfile('fp',many('photos',2000));onfile('fg',many('pages',2400));
 onfile('fm',async([f])=>{if(f.size>32*1048576)throw new Error('That PDF is over the 32 MB limit. Paste a link to it, or upload photos of the pages.');E.pdf={blob:f.type==='application/pdf'?f:new Blob([f],{type:'application/pdf'}),name:f.name.slice(0,120)}});
-$('rb').onclick=()=>{E.back=null;paintE()};$('rpdf').onclick=()=>{E.pdf=null;paintE()};
+$('rb').onclick=()=>{E.back=E.backO=E.backQ=null;paintE()};$('rpdf').onclick=()=>{E.pdf=null;paintE()};
 let saving=false;const lock=(b,t)=>{saving=b;$('esave').disabled=$('ecancel').disabled=$('del2').disabled=b;$('esave').textContent=t||'Save card'};
 $('ecancel').onclick=()=>$('ed').close();$('ed').addEventListener('cancel',e=>{if(e.target===$('ed')&&saving)e.preventDefault()});
-const idsOf=c=>c?[c.front,c.back,c.pdf,...(c.photos||[]),...(c.pages||[])].filter(Boolean):[];
+const idsOf=c=>c?[c.front,c.back,c.frontO,c.backO,c.pdf,...(c.photos||[]),...(c.pages||[])].filter(Boolean):[];
 const sweep=async ids=>{for(const i of ids)try{await assets.delete(i)}catch{}};
 $('ef').onsubmit=async ev=>{ev.preventDefault();if(saving)return;const v=Object.fromEntries(F.map(f=>[f,$('k-'+f).value.trim()]));
   if(!E.front)return fail('Add a photo of the front of the card.');if(!v.name)return fail('Give the kit a name.');
   if(v.link){if(!/^[a-z]+:/i.test(v.link))v.link='https://'+v.link;v.link=v.link.replace(/^http:/i,'https:');if(!okLink(v.link))return fail('The instructions link should start with https://')}
-  fail('');const all=[E.front,E.back,E.pdf,...E.photos,...E.pages].filter(Boolean),todo=all.filter(x=>!x.id);
+  fail('');const all=[E.front,E.back,E.frontO,E.backO,E.pdf,...E.photos,...E.pages].filter(Boolean),todo=all.filter(x=>!x.id);
   try{let n=0;for(const x of todo){lock(true,`Uploading ${++n} of ${todo.length}`);x.id=(await assets.upload(x.blob)).id}lock(true,'Saving');
     const id=E.c?.id||'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),now=E.c&&cards.find(c=>c.id===E.c.id);
     let pos=now?.pos??E.c?.pos??E.pos;if(pos==null||(!E.c&&slot.has(pos)))pos=free();
-    const doc={...v,front:E.front.id,land:E.land,corner:E.corner,back:E.back?.id||null,photos:E.photos.map(x=>x.id),pages:E.pages.map(x=>x.id),pdf:E.pdf?.id||null,pdfName:E.pdf?.name||null,pos,created:E.c?.created||Date.now()};
+    const doc={...v,front:E.front.id,land:E.land,corner:E.corner,back:E.back?.id||null,frontO:E.frontO?.id||null,frontQ:flat(E.frontQ),backO:E.backO?.id||null,backQ:flat(E.backQ),photos:E.photos.map(x=>x.id),pages:E.pages.map(x=>x.id),pdf:E.pdf?.id||null,pdfName:E.pdf?.name||null,pos,created:E.c?.created||Date.now()};
     await db.doc('cards/'+id).set(doc);const old=idsOf(E.c),keep=new Set(idsOf(doc)),was=E.c,c={id,...doc};
     cards=[...cards.filter(x=>x.id!==id),c];place();lock(false);$('ed').close();
     if(!was){const p=Math.floor(pos/9);k=spread?p>>1:p}render();
@@ -733,7 +736,7 @@ $('bkf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
 $('bky').onclick=async()=>{const{m,d}=bk,map=new Map(),files=new Map(d.files.map(f=>[f.id,f]));let n=0;$('lerr').hidden=true;
   const need=async id=>{if(!id)return null;if(map.has(id))return map.get(id);const f=files.get(id),get=f&&m.get(f.name);if(!get)return null;const type=/^(image\/(jpeg|png|webp|gif)|application\/pdf)$/.test(f.type)?f.type:'image/jpeg',v=(await assets.upload(await get(type))).id;map.set(id,v);return v},all=async a=>{const o=[];for(const i of Array.isArray(a)?a:[]){const v=await need(i);if(v)o.push(v)}return o},str=(v,l)=>typeof v==='string'?v.slice(0,l):'';
   try{for(const c of d.cards){bkBusy(true,`Restoring ${++n} of ${d.cards.length}`);const front=await need(c.front),name=str(c.name,120);if(!front||!name)continue;const id=/^[\w-]{1,60}$/.test(c.id)?c.id:'c'+Date.now().toString(36)+n,old=cards.find(x=>x.id===id);let pos=Number.isInteger(c.pos)&&c.pos>=0&&c.pos<9000?c.pos:free();if(slot.has(pos)&&slot.get(pos).id!==id)pos=old?old.pos:free();
-      const doc={name,grade:str(c.grade,30),scale:str(c.scale,20),series:str(c.series,120),done:str(c.done,10),finish:['gloss','matte','holo'].includes(c.finish)?c.finish:'gloss',notes:str(c.notes,4000),link:okLink(c.link)?c.link:'',front,land:!!c.land,corner:cor(c),back:await need(c.back),photos:await all(c.photos),pages:await all(c.pages),pdf:await need(c.pdf),pdfName:str(c.pdfName,120)||null,pos,created:+c.created||Date.now()};
+      const doc={name,grade:str(c.grade,30),scale:str(c.scale,20),series:str(c.series,120),done:str(c.done,10),finish:['gloss','matte','holo'].includes(c.finish)?c.finish:'gloss',notes:str(c.notes,4000),link:okLink(c.link)?c.link:'',front,land:!!c.land,corner:cor(c),back:await need(c.back),frontO:await need(c.frontO),frontQ:flat(unflat(c.frontQ)),backO:await need(c.backO),backQ:flat(unflat(c.backQ)),photos:await all(c.photos),pages:await all(c.pages),pdf:await need(c.pdf),pdfName:str(c.pdfName,120)||null,pos,created:+c.created||Date.now()};
       const was=idsOf(old);await db.doc('cards/'+id).set(doc);cards=[...cards.filter(x=>x.id!==id),{id,...doc}];place();sweep(was)}
     const b=d.binder||{},cv=await need(b.cover?.id),l=b.label,next={title:str(b.title,50)||cfg.title,fabric:FABS[b.fabric]?b.fabric:'Charcoal',cover:cv?{id:cv,fit:b.cover.fit==='full'?'full':'frame'}:null,label:l?{a:str(l.a,40),b:str(l.b,60),pen:PENS.includes(l.pen)?l.pen:PENS[0],ink:(Array.isArray(l.ink)?l.ink:[]).filter(q=>typeof q?.d==='string'&&typeof q.c==='string').map(q=>({d:q.d,c:q.c}))}:null},was=cfg.cover?.id;
     if(!next.label)delete next.label;await saveCfg(next);if(was)sweep([was]);bk=null;bkAsk(false);bkBusy(false,'Save your cards, photos and binder style in one file.');$('ld').close();toast(`Restored ${n} ${n===1?'card':'cards'}.`)}
