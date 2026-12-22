@@ -11,6 +11,10 @@ A 3D binder for trading cards cut from model kit boxes. It is a plain website: n
 
 Once it has been opened, it also works offline.
 
+## Post cards to Discord
+
+Open a card, choose **Share card**, and connect a channel with its webhook URL (in Discord: **Server Settings**, **Integrations**, **Webhooks**). Cards then post as an embed with the picture and kit details. Webhook URLs are kept only in that browser and are not included in backups. Treat one like a password: never put it in this repository.
+
 ## Where cards are kept
 
 In the browser on that one device. Nobody else can see them, the site's owner included. Clearing the browser's site data deletes them, and Safari may clear sites that have not been opened for a while unless they are on the home screen. So save a backup now and then: **Customize**, then **Save backup**. **Restore a backup** loads that file here or on another device.

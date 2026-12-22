@@ -274,11 +274,25 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 .pick{display:flex;flex-wrap:wrap;gap:8px}.pick button{gap:8px}.pick button.ph{padding:0;width:72px;height:54px;overflow:hidden;opacity:.5;border:3px solid transparent}.pick button.ph[aria-pressed=true]{opacity:1;border-color:#fff}.pick button.ph img{width:100%;height:100%;object-fit:cover}
 #sh p{margin:0}#sh fieldset{border:0;padding:0;margin:0}#sh legend{padding:0 0 6px;font-weight:500}
 </style>
-<dialog id="sh" class="sheet" aria-labelledby="shh"><div class="bar"><h2 id="shh">Share to Discord</h2><button id="shx">Close</button></div>
+<dialog id="sh" class="sheet" aria-labelledby="shh"><div class="bar"><h2 id="shh">Share card</h2><button id="shx">Close</button></div>
 <div class="in"><div id="shp"></div>
 <fieldset><legend>Show in the picture</legend><div class="pick" id="shw"></div></fieldset>
+<style>
+#dc{background:#17181c;border-radius:10px;padding:14px 16px;display:grid;gap:12px}#dc h3{font-size:19px}#dc label{display:grid;gap:5px;font-weight:500}#dc ol{margin:0;padding-left:1.3em;display:grid;gap:4px}#dc select{width:auto;flex:1 1 160px}
+#dform{display:grid;gap:12px}
+</style>
+<section id="dc" aria-labelledby="dch"><h3 id="dch">Post to a Discord channel</h3>
+<div id="dgo" hidden style="display:grid;gap:12px"><label>Message (optional)<textarea id="d-msg" rows="2" maxlength="1800"></textarea></label>
+<div class="row"><select id="d-pick" aria-label="Channel"></select><button id="dpost" class="go">Post card</button></div>
+<div class="row"><button id="dadd">Add another channel</button><button id="ddel">Remove this channel</button></div></div>
+<div id="dform"><ol><li>In Discord on a computer, open <b>Server Settings</b>, then <b>Integrations</b>, then <b>Webhooks</b>.</li><li>Make a new webhook, choose its channel and copy the webhook URL.</li><li>Paste it here. You only do this once per channel.</li></ol>
+<label>Webhook URL<input id="d-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/"></label>
+<label>Channel name<input id="d-name" maxlength="60" autocomplete="off" placeholder="builds"></label>
+<p class="meta">You need permission to manage webhooks in that server. Anyone who has this URL can post to the channel, so it stays on this device and is left out of backups.</p>
+<div class="row"><button id="dsave" class="go">Connect channel</button><button id="dcan" hidden>Cancel</button></div></div>
+<p class="err" id="derr" role="alert" hidden></p></section>
 <div class="row"><button id="shc" class="go">Copy picture</button><button id="shs" hidden>Save or send picture</button><button id="sht">Copy details as text</button></div>
-<p class="meta" id="shn">Copy the picture, then paste it into any Discord channel or message.</p></div></dialog>
+<p class="meta" id="shn">Or copy the picture and paste it anywhere, such as a direct message.</p></div></dialog>
 <dialog id="mv" class="fullv" aria-labelledby="mvh"><div class="bar"><h2 id="mvh">Instructions</h2><button id="mo" aria-label="Zoom out">−</button><button id="mi" aria-label="Zoom in">+</button><button id="mc">Close</button></div><div id="pages" tabindex="0"></div></dialog>
 <dialog id="lb" class="fullv" aria-labelledby="lbh"><div class="bar"><h2 id="lbh">Build photos</h2><button id="lp">Previous</button><button id="ln">Next</button><button id="lc">Close</button></div><div id="lbs" tabindex="0"></div></dialog>
 <div id="toast" role="status" hidden></div>
@@ -784,7 +798,7 @@ async function sharePic(o){const c=o.c,W=1600,H=900,cv=el('canvas',{width:W,heig
 async function paintShare(){const run=++shRun,o=SH;o.blob=null;$('shc').disabled=$('shs').disabled=true;if(!$('shp').firstChild)$('shp').textContent='Making the picture';
   try{const b=await sharePic(o);if(run!==shRun)return;o.blob=b;const i=el('img',{alt:'Picture to share: '+o.c.name});i.src=URL.createObjectURL(b);const old=$('shp').querySelector('img')?.src;$('shp').replaceChildren(i);if(old)setTimeout(()=>URL.revokeObjectURL(old),500);$('shc').disabled=$('shs').disabled=false}
   catch(e){if(run===shRun)$('shp').textContent=e.name==='SecurityError'?'The picture could not be made in this window.':e.message||'The picture could not be made.'}}
-function shareCard(c){SH={c,card:true,photos:(c.photos||[]).slice(0,4),notes:!!c.notes};$('shp').replaceChildren();shareOpts();$('sh').showModal();paintShare()}
+function shareCard(c){SH={c,card:true,photos:(c.photos||[]).slice(0,4),notes:!!c.notes};$('shp').replaceChildren();paintD();shareOpts();$('sh').showModal();paintShare()}
 function shareOpts(){const o=SH,c=o.c,t=(n,k2)=>{const b=el('button',{textContent:n,className:o[k2]?'on':'',onclick:()=>{if(o.card&&k2==='card'&&!o.photos.length)return toast('Pick a build photo first, or keep the card in.');o[k2]=!o[k2];shareOpts();paintShare()}});b.setAttribute('aria-pressed',o[k2]);return b};
   const phs=(c.photos||[]).map((p,i)=>{const on=o.photos.includes(p),b=el('button',{className:'ph',onclick:()=>{if(on){if(!o.card&&o.photos.length===1)return toast('Keep at least the card or one photo in the picture.');o.photos=o.photos.filter(q=>q!==p)}else{if(o.photos.length>3)return toast('Up to four build photos fit. Turn one off first.');o.photos=(c.photos||[]).filter(q=>q===p||o.photos.includes(q))}shareOpts();paintShare()}},el('img',{src:src(p),alt:''}));b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',`Build photo ${i+1}`);return b});
   $('shw').replaceChildren(t('Card','card'),...(c.notes&&!o.photos.length?[t('Notes','notes')]:[]),...phs)}
@@ -793,7 +807,40 @@ $('shc').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardIte
 $('shs').onclick=async()=>{const n=(SH.c.name.replace(/[^\p{L}\p{N} _-]+/gu,'').trim()||'card')+'.png';try{await saver.save({filename:n,data:SH.blob})}catch(e){if(e.code!=='declined')toast(e.code==='rate_limited'?'A save is already open. Finish that one first.':'The picture could not be saved here.')}};
 $('sht').onclick=async()=>{const c=SH.c,q=v=>String(v).replace(/([\\*_~`|>#\[\]])/g,'\\$1'),t=[`**${q(c.name)}**`,q([meta(c),c.series].filter(Boolean).join(', ')),c.done?'Finished '+day(c.done):'',c.notes?q(c.notes):'',okLink(c.link)?`Instructions: <${c.link}>`:''].filter(Boolean).join('\n').slice(0,1900);
   try{await navigator.clipboard.writeText(t);toast('Details copied. Paste them into Discord.')}catch{toast('Copying text is blocked in this window.')}};
-window.binderStore('downloads').then(d=>{if(d){saver=d;$('shs').hidden=false;$('shn').textContent='Copy the picture and paste it into any Discord channel or message. On a phone, save or send it to Discord instead.'}}).catch(()=>{});
+window.binderStore('downloads').then(d=>{if(d){saver=d;$('shs').hidden=false;$('shn').textContent='You can also copy the picture and paste it anywhere, such as a direct message. On a phone, save or send it instead.'}}).catch(()=>{});
+
+/* ---------- post to Discord ---------- */
+// Channel webhooks live in this browser only. They are never part of the binder's data or its backups.
+let hooks=[];try{hooks=JSON.parse(localStorage.getItem('discord-channels')||'[]').filter(h=>h?.url&&h?.name)}catch{}
+const keepHooks=()=>{try{localStorage.setItem('discord-channels',JSON.stringify(hooks));return true}catch{return false}};
+const hookUrl=t=>{const m=/^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/(\d{5,25})\/([\w-]{20,200})\/?(?:\?.*)?$/.exec(t.trim());return m&&`https://discord.com/api/webhooks/${m[1]}/${m[2]}`};
+const dErr=t=>{$('derr').textContent=t||'';$('derr').hidden=!t;if(t)$('derr').scrollIntoView({block:'nearest'})};
+function paintD(form=!hooks.length){dErr('');$('dgo').style.display=form?'none':'grid';$('dgo').hidden=form;$('dform').hidden=!form;$('dform').style.display=form?'grid':'none';$('dcan').hidden=!hooks.length;$('shc').classList.toggle('go',!hooks.length);
+  const was=$('d-pick').value;$('d-pick').replaceChildren(...hooks.map(h=>el('option',{value:h.url,textContent:'#'+h.name})));if(hooks.some(h=>h.url===was))$('d-pick').value=was}
+$('dadd').onclick=()=>{paintD(true);$('d-url').focus()};$('dcan').onclick=()=>paintD();
+$('ddel').onclick=()=>{hooks=hooks.filter(h=>h.url!==$('d-pick').value);keepHooks();paintD();toast('Channel removed from this device.')};
+$('dsave').onclick=async()=>{const url=hookUrl($('d-url').value);if(!url)return dErr('That does not look like a Discord webhook URL. It starts with https://discord.com/api/webhooks/');
+  dErr('');$('dsave').disabled=true;let name=$('d-name').value.trim().replace(/^#+/,'');
+  try{const q=await fetch(url);if(q.status===404||q.status===401){$('dsave').disabled=false;return dErr('Discord does not recognize that webhook. Copy the URL again, or make a new one.')}if(q.ok&&!name)name=(await q.json()).name}catch{} // if the check cannot run, posting will tell
+  $('dsave').disabled=false;hooks=[...hooks.filter(h=>h.url!==url),{url,name:String(name||'channel').slice(0,60)}];const kept=keepHooks();$('d-url').value=$('d-name').value='';paintD();$('d-pick').value=url;toast(kept?'Channel connected.':'Channel connected until you close this page. This browser is blocking storage.')};
+const plain=v=>String(v).replace(/([\\*_~`|>#\[\]])/g,'\\$1');
+$('dpost').onclick=async()=>{const o=SH,c=o?.c,url=$('d-pick').value,to=$('d-pick').selectedOptions[0]?.textContent;if(!o?.blob||!url)return dErr('The picture is still being made. Try again in a moment.');
+  dErr('');const b=$('dpost'),done=()=>{b.disabled=false;b.textContent='Post card'};b.disabled=true;b.textContent='Posting';
+  try{const pic=await toBlob(await raster(o.blob,1600),.9),here=location.origin+location.pathname.replace(/[^/]*$/,''),f=[['Grade',c.grade],['Scale',c.scale],['Series',c.series],['Finished',c.done&&day(c.done)]].filter(a=>a[1]).map(([name,v])=>({name,value:plain(v).slice(0,1000),inline:true}));
+    if(okLink(c.link)&&c.link.length<900)f.push({name:'Instructions',value:`[Open the manual](${c.link.replace(/[()]/g,encodeURIComponent)})`,inline:true});
+    const say=$('d-msg').value.trim(),body={username:'Box card binder',avatar_url:here+'icons/icon-512.png',allowed_mentions:{parse:[]},embeds:[{title:plain(c.name).slice(0,250),color:0xd9302a,fields:f,image:{url:'attachment://card.jpg'},footer:{text:cfg.title.slice(0,200)}}],attachments:[{id:0,filename:'card.jpg',description:c.name.slice(0,200)}]};
+    if(say)body.content=say;if(o.notes&&c.notes)body.embeds[0].description=plain(c.notes).slice(0,1500);
+    const send=extra=>{const d=new FormData();d.append('payload_json',JSON.stringify({...body,...extra}));d.append('files[0]',pic,'card.jpg');return fetch(url+'?wait=true',{method:'POST',body:d})};
+    let r;try{r=await send()}catch{done();return dErr(navigator.onLine===false?'You are offline, so nothing was posted.':'Discord did not confirm the post. Look in the channel before trying again, in case it went through.')}
+    if(r.status===400){const e=await r.json().catch(()=>({}));if(e.code===220001)r=await send({thread_name:c.name.slice(0,100)}); // forum channels want a post title
+      else{done();return dErr('Discord turned the post down'+(e.message?': '+e.message:'.'))}}
+    done();if(r.ok){$('d-msg').value='';toast('Posted to '+to+'.')}
+    else if(r.status===404||r.status===401)dErr('That webhook no longer exists. Remove this channel and connect it again.');
+    else if(r.status===429)dErr('Discord is asking for a short break. Try again in a minute.');
+    else if(r.status===413)dErr('The picture is too large for that server.');
+    else dErr(`Discord could not take the post right now (error ${r.status}). Try again later.`)}
+  catch(e){done();dErr(e.message||'The card could not be posted.')}};
+paintD();
 
 /* ---------- install and offline ---------- */
 if('serviceWorker'in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
