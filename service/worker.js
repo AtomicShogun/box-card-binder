@@ -171,7 +171,7 @@ const tmdb = async (env, path, q = {}) => {
   const r = await fetch(u, { headers: { accept: 'application/json', ...(v3 ? {} : { authorization: 'Bearer ' + env.TMDB_KEY }) } }); if (!r.ok) throw new Error('TMDB answered ' + r.status); return r.json();
 };
 // series that TMDB files under another title, or as a season (#2) of an earlier show
-const REFS = { origin: ['tv/88865'], trailblazer: ['movie/37048'], sangoku: ['tv/91566'], sdforce: ['tv/9157'], breaker: ['tv/134821'], rerise: ['tv/299094', 'tv/76821#2'], bft: ['tv/60667#2'], destiny: ['tv/20111#2'] };
+const REFS = { origin: ['tv/88865'], trailblazer: ['movie/37048'], sangoku: ['tv/91566'], sdforce: ['tv/9157'], breaker: ['tv/134821'], rerise: ['tv/76821#2'], bft: ['tv/60667#2'], destiny: ['tv/20111#2'] };
 const lang = l => l.iso_639_1 === 'en' ? 0 : l.iso_639_1 ? 2 : 1, top = (list, ok) => (list || []).filter(l => ok.test(l.file_path)).sort((a, b) => lang(a) - lang(b) || b.vote_average - a.vote_average || b.width - a.width)[0];
 // a title logo if there is one, otherwise a poster
 async function findLogo(env, s) {
