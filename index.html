@@ -124,10 +124,31 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <g><path fill="#2a2c30" d="M600 600h260v120H600z"/><circle cx="655" cy="664" r="38" fill="#6d7178"/><circle cx="805" cy="664" r="38" fill="#6d7178"/><path fill="#c9ced2" d="M702 620h56v40h-56z"/><path fill="#d9302a" d="M702 674h56v14h-56z"/><path fill="none" stroke="#2a2c30" stroke-width="12" d="M630 600v-34h200v34"/><path fill="#5a321d" d="M530 718h500v24H530zM550 742h30v230h-30zM980 742h30v230h-30z"/><circle cx="950" cy="600" r="130" fill="url(#glow)"/><path fill="#ffd98a" d="M915 570h70l22 60H893z"/><path fill="#c98a3a" d="M944 630h12v88h-12z"/></g>
 <ellipse cx="800" cy="960" rx="520" ry="80" fill="#d98a3a"/><ellipse cx="800" cy="960" rx="380" ry="54" fill="#efe0c4"/><ellipse cx="800" cy="960" rx="230" ry="32" fill="#2a8c88"/>
 </svg></div>
+<style>
+#shelf{position:fixed;left:0;right:0;z-index:0;overflow:hidden auto;scrollbar-width:none;transition:filter .55s}#shelf::-webkit-scrollbar{display:none}
+#shelf.behind{filter:blur(5px) brightness(.42);pointer-events:none}
+#case{position:relative;margin:0 auto}#case canvas{position:absolute;display:block;pointer-events:none}
+.shrow{isolation:isolate;position:absolute;overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}.shrow::-webkit-scrollbar{display:none}.shin{position:relative;height:100%}
+.bk,.bkadd{position:absolute;padding:0;min-height:0;display:block;border-radius:3px;background:none;box-shadow:none}.bk:hover,.bkadd:hover{background:none}
+.bk .sp{position:absolute;inset:0;border-radius:3px;overflow:hidden;background-color:var(--fab);background-image:linear-gradient(90deg,#000a,#0001 20%,#ffffff2a 42%,#0001 80%,#0009),var(--weave);background-size:100% 100%,26px}
+.bk .sp::before{content:"";position:absolute;inset:3px 2px;border:dashed #ffffff80;border-width:1px 0}
+.bk .sd{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}.bk{transition:transform .2s;transform-origin:50% 100%}
+.ring{position:absolute;left:36%;width:28%;border-radius:50%;background:radial-gradient(#0d0e10 0 62%,#c9ced4 66%)}
+.bk .n{position:absolute;right:-7px;top:-9px;z-index:2;min-width:20px;height:20px;padding:0 5px;border-radius:99px;border:1.5px solid #fff;background:var(--red);font-size:12px;line-height:17px}
+.bk.gone .sp,.bk.gone .sd{filter:grayscale(1) brightness(.55)}.bk.away{visibility:hidden}
+@media(hover:hover){.bk:hover,.bk:focus-visible{transform:translateY(-3px) scale(1.035);z-index:999!important}}
+.bkadd{border:1.5px dashed #ffffffb8;border-radius:5px;background:#0000002e;font-size:22px;font-weight:600}.bkadd:hover{background:#00000060}
+.shgo{position:absolute;z-index:4;width:36px;min-height:44px;padding:0 0 4px;font-size:28px;background:#1a120dd9}.shgo[hidden]{display:none}@media(hover:none){.shgo{display:none}}
+.atshelf #stage{visibility:hidden}.atshelf header{justify-content:flex-end}
+.atshelf header h1,.atshelf header button:not(.ic),.atshelf #prev,.atshelf #where,.atshelf #next,.atshelf #home,.atshelf #putb,.flying #home{display:none!important}
+header>*,footer>*{transition:opacity .25s}.flying header>*,.flying footer>*{opacity:0!important;pointer-events:none}
+#putb:not(:focus-visible){position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;min-height:0;padding:0;overflow:hidden}
+</style>
+<section id="shelf" aria-label="Bookshelf"><div id="case"></div></section>
 <header>
 <h1><input id="title" aria-label="Binder name" value="Box card binder" maxlength="50" autocomplete="off" spellcheck="false" readonly></h1>
 <button id="find" class="ic" aria-label="Find a card" title="Find a card"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4 21 21"/></svg></button>
-<button id="vback" hidden>My binder</button>
+<button id="vback" hidden>Bookshelf</button>
 <button id="vsave" class="go" hidden>Save to Friends</button>
 <button id="frb" class="ic" title="Friends"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="7.6" r="4.6"/><path d="M12 14c-5.200 0-8.600 2.700-8.600 6.200 0 .7.5 1.300 1.300 1.300h14.600c.8 0 1.300-.6 1.300-1.300C20.600 16.700 17.200 14 12 14z"/></svg><span id="frn" hidden></span></button>
 <button id="lab" class="ed" hidden>Customize</button>
@@ -138,6 +159,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <main id="stage" aria-label="Binder"><div id="bind"></div></main>
 <footer>
 <button id="prev">Back</button><span id="where" aria-live="polite">Closed</span><button id="next">Open</button><button id="home" aria-label="Reset view" title="Reset view" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.500v5h5"/><path d="M4.600 9.500A8.200 8.200 0 1 1 4 14"/></svg><span>Reset view</span></button><button id="inst" hidden>Install app</button>
+<button id="putb">Put the binder back on the shelf</button>
 <p id="hint">Loading your cards</p>
 </footer>
 
@@ -463,7 +485,7 @@ function shell(){ // back, and a gusset that dips in to the zip, following the r
 const coverLeaf=back=>{const f=el('div',{},coverEl()),l=el('div',{className:'leaf'},f,el('div',{},...(back||[])));l.style.cssText=`left:${X0()}px;width:${PW}px`;const g=U*.13;f.style.cssText=`inset:${-g}px ${-g}px ${-g}px 0`;return l};
 let Z=1,RX=0,RY=0,rv=null,rf=0; // turned by hand
 function pose(o,lift=0){const b=$('bind'),q=1-o,d=DP()*q,cx=spread?PW+q*PW/2:PW/2;b.style.setProperty('--d',d+'px');b.style.setProperty('--out',out);b.style.transformOrigin=`${cx}px 50% ${d/2}px`;
-  b.style.transform=`translate(-50%,-50%) translate3d(0,${lift*U*.12}px,${-lift*U*3.4}px) translateX(${spread?-q*PW/2:0}px) scale3d(${Z},${Z},${Z}) rotateX(${5+q*9+RX}deg) rotateY(${q*yaw+RY}deg)`;
+  b.style.transform=`translate(-50%,-50%) translate3d(${BX}px,${BY}px,0) translate3d(0,${lift*U*.12}px,${-lift*U*3.4}px) translateX(${spread?-q*PW/2:0}px) scale3d(${Z},${Z},${Z}) rotateX(${5+q*9+RX}deg) rotateY(${q*yaw+RY}deg) scaleZ(${BT})`;
   $('home').hidden=Math.hypot(RX,((RY+540)%360+360)%360-180)<4&&Math.abs(Z-1)<.03;
   const s=b.querySelector('.spine'),f=b.querySelector('.shell');if(s)s.style.transform=`rotateY(-90deg) scaleX(${q})`;if(f)f.style.transform=`scaleZ(${Math.max(q,.002)})`}
 function render(){
@@ -479,11 +501,11 @@ function render(){
   $('prev').textContent=k===0?'Close':'Back';$('prev').disabled=k<0;$('next').textContent=k<0?'Open':'Next';$('next').disabled=k>=maxK();
   hint()}
 function hint(){const h=$('hint');h.replaceChildren();
-  if(VIEW)return viewHint(h);if(!loaded)return h.append(state);
+  if(shelved)return h.append(shelfHint());if(VIEW)return viewHint(h);if(!loaded)return h.append(state);
   if(ghost)return h.append('Drop it in any pocket. Rest it on a page edge to turn the page.');
   if(pick!=null)return h.append('Choose the pocket it should go in, or press Escape to leave it.');
   if(draft){const n=movedCards().length;return h.append(`${n} ${n===1?'card':'cards'} moved. Save to keep this arrangement, or move more cards.`)}
-  if(cards.length)return h.append(k<0?(cards.length===1?'1 kit inside. ':cards.length+' kits inside. ')+(assets?'Tap the cover to open it. Drag to turn it, pinch or scroll to zoom.':'Tap the cover to open it. Drag to turn it, pinch or scroll to zoom.'):assets?matchMedia('(pointer:fine)').matches?'Click a card to look closer, or drag it to move it. Click a page edge to turn the page. Drag the background to tilt the binder, or click it to close.':'Tap a card to look closer, hold it to move it. Swipe to turn pages. Drag outside to tilt, tap there to close.':'Tap a card to look closer. Tap a page edge or swipe to turn the page. Drag the background to tilt the binder.');
+  if(cards.length)return h.append(k<0?(cards.length===1?'1 kit inside. ':cards.length+' kits inside. ')+(assets?'Tap the cover to open it, or beside it to put it back.':'Tap the cover to open it. Drag to turn it, pinch or scroll to zoom.'):assets?matchMedia('(pointer:fine)').matches?'Click a card to look closer, or drag it to move it. Click a page edge to turn the page. Drag the background to tilt the binder, or click it to close.':'Tap a card to look closer, hold it to move it. Swipe to turn pages. Drag outside to tilt, tap there to close.':'Tap a card to look closer. Tap a page edge or swipe to turn the page. Drag the background to tilt the binder.');
   h.append(assets?k<0?'Open the binder to add your first card, drag to turn it around, or ':'Tap an empty pocket to add your first card, or ':'This binder is empty. You can ',el('button',{textContent:'try a sample card',onclick:()=>inspect(sample,$('hint'))}))}
 let state='Loading your cards';
 let leaf=null;
@@ -498,7 +520,7 @@ function setLeaf(t){leaf.t=t=clamp(t,0,1);const up=Math.sin(t*Math.PI);leaf.cov?
   if(!spread)for(const f of leaf.e.children)f.style.opacity=clamp((1-t)*6,0,1)}
 const headIn=on=>document.querySelector('header').classList.toggle('in',on&&!VIEW);
 async function endLeaf(ok){const l=leaf;if(l.cov)headIn(ok===(l.dir>0));const go=ok?(l.dir>0?1:0):(l.dir>0?0:1);await tween(l.t,go,150+Math.abs(go-l.t)*550,setLeaf);if(ok)k=l.to;leaf=null;busy=false;$('stage').classList.remove('fly');render()}
-const turn=async(d,to)=>{if(busy)return;if(k<0){if(d<0)return;busy=true;await straight();busy=false}else rv=null;if(startLeaf(d,to))await endLeaf(true)};
+const turn=async(d,to)=>{if(busy||shelved)return;if(k<0){if(d<0)return;busy=true;await straight();busy=false}else rv=null;if(startLeaf(d,to))await endLeaf(true)};
 $('home').onclick=()=>{if(!busy)straight(true)};$('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);
 addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||/INPUT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey)return;if(!busy&&(e.key==='-'||e.key==='='||e.key==='+')){zoomTo(Z*(e.key==='-'?1/1.12:1.12));return}if(e.shiftKey){const q={ArrowLeft:[0,-15],ArrowRight:[0,15],ArrowUp:[15,0],ArrowDown:[-15,0]}[e.key];if(q&&!busy){e.preventDefault();rv=null;RX+=q[0];RY+=q[1];limit();pose(k<0?0:1)}return}if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1)});
 
@@ -536,17 +558,17 @@ const drop=e=>{SP.delete(e.pointerId);if(pz){if(!SP.size)pz=null;return}if(!g||e
   if(ghost){const gh=ghost,x=e.clientX,y=e.clientY,ok=e.type==='pointerup';const put=()=>{if(busy)return setTimeout(put,40); // let a turning page land first
       gh.remove();ghost=null;const t=ok&&pocketAt(x,y),from=pick;pick=null;if(t)swap(from,+t.dataset.n);else render()};put();return}
   if(q.leaf){if(leaf)endLeaf(e.type==='pointerup'&&(leaf.dir>0?leaf.t>.22:leaf.t<.78));return}
-  if(q.moved||e.type!=='pointerup')return;skip=true;setTimeout(()=>skip=false,60);if(q.rot&&!q.spun&&beside(e.clientX,e.clientY))return shutUp();tap(document.elementFromPoint(e.clientX,e.clientY))};
+  if(q.moved||e.type!=='pointerup')return;skip=true;setTimeout(()=>skip=false,60);if(q.rot&&!q.spun&&beside(e.clientX,e.clientY))return shutUp();if(q.rot&&!q.spun&&offBinder(e.clientX,e.clientY))return putBack();tap(document.elementFromPoint(e.clientX,e.clientY))};
 let skip=false;
 // a tap beside the open binder closes it, from any page. Not while cards wait to be saved, nor right after a window closed (the second half of a double tap)
 let dlgAt=0;document.addEventListener('close',()=>dlgAt=performance.now(),true);
 const beside=(x,y)=>{if(k<0||busy||ghost||draft||pick!=null||performance.now()-dlgAt<450)return false;const near=(e,h,v)=>{const r=e.getBoundingClientRect();return r.width&&x>r.left-h&&x<r.right+h&&y>r.top-v&&y<r.bottom+v};
   return![...$('bind').querySelectorAll('.board,.page')].some(e=>near(e,16,10))&&![...document.querySelectorAll('header button,footer button,#where,#hint')].some(e=>near(e,12,12))};
 // the buttons slide down as it closes, so a double tap must not land on one
-const shutUp=async()=>{const h=document.querySelector('header').style;h.pointerEvents='none';try{await turn(-1,-1)}finally{h.pointerEvents=''}};
+const shutUp=async()=>{const h=document.querySelector('header').style;h.pointerEvents='none';try{await turn(-1,-1)}finally{h.pointerEvents='';shutAt=performance.now()}};
 // the empty space above and below the stage counts too. iPhones may skip clicks on plain areas, so this follows the finger itself
-let offAt=null;addEventListener('pointerdown',e=>{offAt=e.isPrimary&&!e.button&&!rv&&[document.body,document.querySelector('header'),document.querySelector('footer')].includes(e.target)?[e.clientX,e.clientY]:null});
-addEventListener('pointerup',e=>{const o=offAt;offAt=null;if(o&&Math.hypot(e.clientX-o[0],e.clientY-o[1])<9&&beside(e.clientX,e.clientY))shutUp()});
+let offAt=null;addEventListener('pointerdown',e=>{offAt=e.isPrimary&&!e.button&&!rv&&[document.body,document.querySelector('header'),document.querySelector('footer'),$('hint'),$('shelf'),document.querySelector('header h1')].includes(e.target)?[e.clientX,e.clientY]:null});
+addEventListener('pointerup',e=>{const o=offAt;offAt=null;if(o&&Math.hypot(e.clientX-o[0],e.clientY-o[1])<9){if(beside(e.clientX,e.clientY))shutUp();else if(offBinder(e.clientX,e.clientY))putBack()}});
 $('stage').addEventListener('pointerup',drop);$('stage').addEventListener('pointercancel',drop);
 $('stage').addEventListener('click',e=>{if(skip||e.detail!==0)return;const n=e.target.closest('.pocket')?.dataset.n;tap(e.target);if(n&&!document.querySelector('dialog[open]'))document.querySelector(`.pocket[data-n="${n}"]`)?.focus()}); // keyboard presses
 function tap(t){if(busy||!t)return;if(t.closest('.cover,.shell'))return turn(1);if(t.closest('.spine'))return assets?openLabel():turn(1);const ed=t.closest('.edge');if(ed)return turn(+ed.dataset.d);const p=t.closest('.pocket');if(!p)return;const n=+p.dataset.n,c=slot.get(n);
@@ -906,7 +928,7 @@ document.fonts?.load('20px "Permanent Marker"').catch(()=>{});
 /* ---------- find ---------- */
 const ordered=()=>[...slot].sort((a,b)=>a[0]-b[0]);
 function list(){const q=$('fq').value.trim().toLowerCase(),r=ordered().filter(([,c])=>[c.name,c.grade,c.scale,c.series].join(' ').toLowerCase().includes(q));
-  $('fli').replaceChildren(...(r.length?r.map(([n,c])=>el('li',{},el('button',{onclick:()=>{$('fl').close();const p=Math.floor(n/9);k=spread?p>>1:p;render();inspect(c,document.querySelector(`.pocket[data-n="${n}"]`))}},el('i',{},el('img',{src:src(c.front),alt:'',loading:'lazy'})),el('span',{},c.name,el('small',{textContent:[meta(c),'page '+(Math.floor(n/9)+1)].filter(Boolean).join(', ')}))))):[el('li',{textContent:cards.length?'No cards match that.':'No cards in the binder yet.'})]))}
+  $('fli').replaceChildren(...(r.length?r.map(([n,c])=>el('li',{},el('button',{onclick:()=>{$('fl').close();offShelf('me');const p=Math.floor(n/9);k=spread?p>>1:p;render();inspect(c,document.querySelector(`.pocket[data-n="${n}"]`))}},el('i',{},el('img',{src:src(c.front),alt:'',loading:'lazy'})),el('span',{},c.name,el('small',{textContent:[meta(c),'page '+(Math.floor(n/9)+1)].filter(Boolean).join(', ')}))))):[el('li',{textContent:cards.length?'No cards match that.':'No cards in the binder yet.'})]))}
 $('find').onclick=()=>{list();$('fl').showModal();$('fq').focus()};$('fq').oninput=list;$('flc').onclick=()=>$('fl').close();
 
 /* ---------- backup ---------- */
@@ -1133,7 +1155,7 @@ return{turnPic,ripplePic}})();
 /* ---------- shared binders and friends ---------- */
 // Sharing puts a view-only copy of the binder online and keeps it current. The private key that allows changes stays on this device and in its backups.
 const okId=i=>/^[a-z0-9]{10}$/.test(i),okShare=s=>s&&okId(s.id)&&/^[a-z0-9]{32}$/.test(s.key)?{id:s.id,key:s.key,name:String(s.name||'').slice(0,40),photos:s.photos!==false,notes:!!s.notes,n:+s.n||0,sig:'',at:+s.at||0}:null;
-const okFriend=f=>f&&okId(f.id)?{id:f.id,title:String(f.title||'Box card binder').slice(0,50),name:String(f.name||'').slice(0,40),fabric:FABS[f.fabric]?f.fabric:'Charcoal',seen:(Array.isArray(f.seen)?f.seen:[]).filter(i=>typeof i==='string').slice(0,600),added:+f.added||Date.now()}:null;
+const okFriend=f=>f&&okId(f.id)?{id:f.id,title:String(f.title||'Box card binder').slice(0,50),name:String(f.name||'').slice(0,40),fabric:FABS[f.fabric]?f.fabric:'Charcoal',label:okLabel(f.label),seen:(Array.isArray(f.seen)?f.seen:[]).filter(i=>typeof i==='string').slice(0,600),added:+f.added||Date.now()}:null;
 const NOMOVE='Up to date, but the moving preview could not be made on this device. Your link shows the still picture. Reopen the app to try again.';
 let syLoose=-1,syLost=0; // two devices at once can clear each other's fresh photos; sending again at once settles it
 let syMade=null,syNo='',syNow='',syWaits=false,SHARE=null,FR=[],syT=0,syBusy=false,syAgain=false,syMsg='',syClash=false,looks=new Map();
@@ -1187,14 +1209,14 @@ function paintShare2(){if(!$('fr').open)return;const on=!!SHARE,up=on&&SHARE.n>0
   if(on){$('fcode').textContent=code(SHARE.id);$('flink').value=shareLink(SHARE.id);$('fcopy').disabled=$('fcopy2').disabled=!up;$('fs-photos').checked=SHARE.photos;$('fs-notes').checked=SHARE.notes}
   const t=syMsg||(up?`Up to date. Changes you make are shared automatically. Last updated ${ago(SHARE.at)}.`:'');$('fst').textContent=t;$('fst').hidden=!t||!on;$('fclash').hidden=!syClash||!on}
 function paintFriends(){$('frl').replaceChildren(...FR.map(f=>{const l=looks.get(f.id),fresh=l?.ids?l.ids.filter(i=>!f.seen.includes(i)).length:0,sub=l?.gone?'Not shared any more':l?.ids?[`${l.ids.length} ${l.ids.length===1?'card':'cards'}`,'updated '+ago(l.at)].join(', '):l?.off?'Could not check just now':'Checking',i=el('i');i.style.setProperty('--c',FABS[f.fabric]||FABS.Charcoal);
-    const go=el('button',{disabled:!!l?.gone,onclick:()=>{$('fr').close();goBinder(f.id)}},i,el('span',{},f.name?`${f.name}: ${f.title}`:f.title,el('small',{},sub,...(fresh?[', ',el('em',{textContent:`${fresh} new`})]:[])))),x=el('button',{textContent:'Remove'});x.setAttribute('aria-label','Remove '+(f.name||f.title));let sure=0;x.onclick=()=>{if(!sure){x.textContent='Sure?';sure=setTimeout(()=>{sure=0;x.textContent='Remove'},4000);return}clearTimeout(sure);db.doc('friends/'+f.id).delete()};return el('li',{},go,x)}));
-  $('fre').hidden=!!FR.length;const n=FR.reduce((a,f)=>a+(looks.get(f.id)?.ids||[]).filter(i=>!f.seen.includes(i)).length,0);$('frn').textContent=n>99?'99+':n;$('frn').hidden=!n;$('frb').setAttribute('aria-label',n?`Friends, ${n} new ${n===1?'card':'cards'}`:'Friends')}
-let lookT=0;async function lookAll(){if(!FR.length||!LINKS||Date.now()-lookT<3e4)return;lookT=Date.now();await Promise.all(FR.map(async f=>{try{const l=await service('GET',`/api/binders/${f.id}?brief=1`);looks.set(f.id,l);const v=okFriend({...f,title:l.title,name:l.name,fabric:l.fabric});if(v.title!==f.title||v.name!==f.name||v.fabric!==f.fabric)await db.doc('friends/'+f.id).update({title:v.title,name:v.name,fabric:v.fabric})}catch(e){looks.set(f.id,e.status===404?{gone:true}:{off:true})}}));paintFriends()}
+    const go=el('button',{disabled:!!l?.gone,onclick:()=>{$('fr').close();shelved?takeDown(f.id):goBinder(f.id)}},i,el('span',{},f.name?`${f.name}: ${f.title}`:f.title,el('small',{},sub,...(fresh?[', ',el('em',{textContent:`${fresh} new`})]:[])))),x=el('button',{textContent:'Remove'});x.setAttribute('aria-label','Remove '+(f.name||f.title));let sure=0;x.onclick=()=>{if(!sure){x.textContent='Sure?';sure=setTimeout(()=>{sure=0;x.textContent='Remove'},4000);return}clearTimeout(sure);db.doc('friends/'+f.id).delete()};return el('li',{},go,x)}));
+  $('fre').hidden=!!FR.length;const n=FR.reduce((a,f)=>a+(looks.get(f.id)?.ids||[]).filter(i=>!f.seen.includes(i)).length,0);$('frn').textContent=n>99?'99+':n;$('frn').hidden=!n;$('frb').setAttribute('aria-label',n?`Friends, ${n} new ${n===1?'card':'cards'}`:'Friends');paintShelf()}
+let lookT=0;async function lookAll(){if(!FR.length||!LINKS||Date.now()-lookT<3e4)return;lookT=Date.now();await Promise.all(FR.map(async f=>{try{const l=await service('GET',`/api/binders/${f.id}?brief=1`);looks.set(f.id,l);const v=okFriend({...f,title:l.title,name:l.name,fabric:l.fabric,label:l.label===undefined?f.label:l.label});if(v.title!==f.title||v.name!==f.name||v.fabric!==f.fabric||JSON.stringify(v.label)!==JSON.stringify(f.label))await db.doc('friends/'+f.id).update({title:v.title,name:v.name,fabric:v.fabric,label:v.label})}catch(e){looks.set(f.id,e.status===404?{gone:true}:{off:true})}}));paintFriends()}
 $('frb').onclick=()=>{frErr('frerr');frErr('fserr');$('frc').value='';if(!SHARE){$('fs-name').value='';$('fs-photos').checked=true;$('fs-notes').checked=false}$('fr').showModal();$('fr').scrollTop=0;paintFriends();paintShare2();lookAll()};
 $('frx').onclick=()=>$('fr').close();
 $('fra').onsubmit=async e=>{e.preventDefault();frErr('frerr');if(!db)return frErr('frerr','This browser is blocking storage, so friends cannot be saved.');const id=codeIn($('frc').value);if(!id)return frErr('frerr','That is not a binder link or code. A code looks like abcde-fg234.');if(id===SHARE?.id)return frErr('frerr','That is your own code. Send it to a friend.');
-  const b=$('fra').querySelector('button');b.disabled=true;try{const l=await service('GET',`/api/binders/${id}?brief=1`);await befriend(id,l,FR.find(f=>f.id===id)?.seen||[]);$('fr').close();goBinder(id)}catch(x){frErr('frerr',x.status===404?'No binder is shared under that code. Check it, or ask for a new one.':x.message)}b.disabled=false};
-const befriend=(id,l,seen)=>{const f=okFriend({id,title:l.title,name:l.name,fabric:l.fabric,seen,added:FR.find(q=>q.id===id)?.added});FR=[...FR.filter(q=>q.id!==id),f].sort((a,b)=>a.added-b.added);paintFriends();return db.doc('friends/'+id).set(f)};
+  const b=$('fra').querySelector('button');b.disabled=true;try{const l=await service('GET',`/api/binders/${id}?brief=1`);await befriend(id,l,FR.find(f=>f.id===id)?.seen||[]);$('fr').close();shelved?takeDown(id):goBinder(id)}catch(x){frErr('frerr',x.status===404?'No binder is shared under that code. Check it, or ask for a new one.':x.message)}b.disabled=false};
+const befriend=(id,l,seen)=>{const f=okFriend({id,title:l.title,name:l.name,fabric:l.fabric,label:l.label===undefined?FR.find(q=>q.id===id)?.label:l.label,seen,added:FR.find(q=>q.id===id)?.added});FR=[...FR.filter(q=>q.id!==id),f].sort((a,b)=>a.added-b.added);paintFriends();return db.doc('friends/'+id).set(f)};
 $('fgo').onclick=async()=>{frErr('fserr');if(!db||!loaded)return frErr('fserr','Your cards are still loading. Try again in a moment.');if(!MINE.cards.length)return frErr('fserr','Add a card first, so there is something to see.');const b=$('fgo');b.disabled=true;b.textContent='Starting';
   try{const r=await service('POST','/api/binders'),s=okShare({id:r.id,key:r.key,name:$('fs-name').value.trim(),photos:$('fs-photos').checked,notes:$('fs-notes').checked});await db.doc('share/main').set(s);SHARE=s;syClash=false;paintShare2();sync()}catch(e){frErr('fserr',e.message)}b.disabled=false;b.textContent='Share my binder'};
 for(const o of['photos','notes'])$('fs-'+o).onchange=async e=>{if(!SHARE)return;SHARE={...SHARE,[o]:e.target.checked};await keepShare({[o]:e.target.checked});soon(300)};
@@ -1210,19 +1232,20 @@ const putAway=()=>{for(const d of document.querySelectorAll('dialog[open]'))d.cl
 let routing=Promise.resolve();const route=()=>routing=routing.then(async()=>{const m=/^#b=([a-z0-9]{10})$/.exec(location.hash),id=m?.[1]||null;if(id===(VIEW?.id||null))return;
   if($('ed').open||lab||ghost){history.replaceState(null,'',VIEW?'#b='+VIEW.id:location.pathname);return toast('Finish what you are editing first, then open the link again.')}
   while(busy)await new Promise(r=>setTimeout(r,60));$('title').blur();putAway();
-  if(!id){VIEW=null;assets=MINE.assets;cfg=MINE.cfg;cards=MINE.cards;place();setTitle();edBtns();render();return}
-  VIEW={id,n:0,msg:'Opening the binder'};assets=null;cfg={title:'Box card binder'};cards=[];place();setTitle();edBtns();render();fetchView()});
+  if(!id){VIEW=null;assets=MINE.assets;cfg=MINE.cfg;cards=MINE.cards;place();setTitle();edBtns();toShelf();return}
+  const f=FR.find(q=>q.id===id);if(shOpen!==id)shOpen='';VIEW={id,n:0,msg:'Opening the binder'};assets=null;cfg=f?{title:f.title,fabric:f.fabric,label:friendLabel(f)}:{title:'Box card binder'};cards=[];place();setTitle();edBtns();if(shelved)offShelf(id);else{shAway=id;paintShelf();render()}fetchView()});
 async function fetchView(){const v=VIEW;if(!v||v.job)return;v.job=true;try{const b=await service('GET',`/api/binders/${v.id}${v.n?'?n='+v.n:''}`);if(VIEW!==v||b.same)return;
-    while(busy||ghost)await new Promise(r=>setTimeout(r,60));if(VIEW!==v)return;const url=f=>f?`${LINKS}/api/binders/${v.id}/files/${encodeURIComponent(f)}`:null,first=!v.n;v.n=b.n;v.at=b.at;v.name=b.name;v.msg='';
-    cfg={title:b.title,fabric:FABS[b.fabric]?b.fabric:'Charcoal',cover:b.cover?{id:url(b.cover.id),fit:b.cover.fit}:null,...(b.label?{label:b.label}:{})};cards=b.cards.map(c=>({...c,front:url(c.front),back:url(c.back),photos:c.photos.map(url)}));place();setTitle();edBtns();render();
+    while(busy||ghost)await new Promise(r=>setTimeout(r,60));if(VIEW!==v)return;const url=f=>f?`${LINKS}/api/binders/${v.id}/files/${encodeURIComponent(f)}`:null,first=!v.n;v.n=b.n;v.at=b.at;v.name=b.name;v.label=b.label||null;v.msg='';
+    cfg={title:b.title,fabric:FABS[b.fabric]?b.fabric:'Charcoal',cover:b.cover?{id:url(b.cover.id),fit:b.cover.fit}:null,label:friendLabel(b)};cards=b.cards.map(c=>({...c,front:url(c.front),back:url(c.back),photos:c.photos.map(url)}));place();setTitle();edBtns();render();
     looks.set(v.id,{n:b.n,at:b.at,ids:b.cards.map(c=>c.id)});if(FR.some(q=>q.id===v.id)){await befriend(v.id,b,b.cards.map(c=>c.id))}
+    shOpenNow();
     if(cur&&!first){const c=cards.find(q=>q.id===cur.id);if(c){cur=c;details();buildCard();sizeCard();draw()}else $('ins').close()}}
   catch(e){if(VIEW!==v)return;if(e.status===404){v.n=0;cards=[];place();v.msg='This binder is not shared any more. Ask your friend for a new link.';edBtns();render()}else if(!v.n){v.msg=e.message;v.again=true;render()}}
   finally{v.job=false}}
 const viewHint=h=>{if(VIEW.msg){h.append(VIEW.msg);if(VIEW.again)h.append(' ',el('button',{textContent:'Try again',onclick:()=>{VIEW.msg='Opening the binder';VIEW.again=false;hint();fetchView()}}));return}
-  const n=cards.length;h.append(k<0?`${VIEW.name?VIEW.name+'’s binder':'A friend’s binder'}, ${n} ${n===1?'card':'cards'}, updated ${ago(VIEW.at)}. Tap the cover to open it.`:'Tap a card to pick it up. Tap a page edge or swipe to turn the page. Tap outside to close.')};
-$('vback').onclick=()=>{history.pushState(null,'',location.pathname);route()};
-$('vsave').onclick=async()=>{const v=VIEW;try{await befriend(v.id,{title:cfg.title,name:v.name,fabric:cfg.fabric},cards.map(c=>c.id));toast('Saved. Find it under Friends any time.')}catch(e){toast(e.message)}};
+  const n=cards.length;h.append(k<0?`${VIEW.name?VIEW.name+'’s binder':'A friend’s binder'}, ${n} ${n===1?'card':'cards'}, updated ${ago(VIEW.at)}. Tap the cover to open it, or beside it to put it back.`:'Tap a card to pick it up. Tap a page edge or swipe to turn the page. Tap outside to close.')};
+$('vback').onclick=()=>putBack();
+$('vsave').onclick=async()=>{const v=VIEW;try{await befriend(v.id,{title:cfg.title,name:v.name,fabric:cfg.fabric,label:v.label},cards.map(c=>c.id));toast('Saved. Find it under Friends any time.')}catch(e){toast(e.message)}};
 addEventListener('hashchange',route);addEventListener('popstate',route);
 setInterval(()=>{if(!document.hidden&&VIEW?.n)fetchView()},6e4);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(VIEW?.n)fetchView();soon(500);lookAll()});
 function startShares(){db.doc('share/main').onSnapshot(s=>{SHARE=s.exists?{...okShare(s.data()),sig:s.data().sig||'',mo:s.data().mo||''}:null;if(SHARE&&!SHARE.id)SHARE=null;soon();paintShare2();edBtns()},()=>{});
@@ -1284,6 +1307,80 @@ async function findAll(){const L=$('rvl'),M=$('rvm');L.replaceChildren();M.textC
         ...(!hit.length?[el('button',{className:'more',textContent:'Paste a link',onclick:()=>{$('rv').close();$('ld').close();edit(c,null,'k-review')}})]:[]))};
     paint(false);return el('li',{},el('img',{src:src(c.front),alt:'',loading:'lazy'}),box)}));count()}
 $('rvgo').onclick=findAll;$('rvx').onclick=()=>$('rv').close();
+
+/* ---------- the bookshelf ---------- */
+// The app opens here. Three fixed shelves: the person's own binders on the top two, friends' on the third, which slides sideways when it is full.
+// The wood is one drawing on a canvas; the binders are buttons in front of it. `mine()` is a list, so more binders of one's own only need more entries.
+let shelved=true,shAway='',shOpen='',shSig='',shG=null,shAt=[60,60],shutAt=0;
+const okLabel=l=>{if(!l||typeof l!=='object')return null;const ink=(Array.isArray(l.ink)?l.ink:[]).filter(k=>typeof k?.d==='string'&&/^M[\d. L-]+$/.test(k.d)).map(k=>({d:k.d,c:PENS.includes(k.c)?k.c:PENS[0]})),o={a:String(l.a||'').slice(0,40),b:String(l.b||'').slice(0,60),pen:PENS.includes(l.pen)?l.pen:PENS[0],ink};return JSON.stringify(ink).length>6e4?{...o,ink:[]}:o};
+// what a friend's spine says when they have not made a label: whose it is, or else what it is called
+const friendLabel=f=>f.label||{a:(f.name||f.title).slice(0,40),b:'',pen:PENS[0],ink:[]};
+const mine=()=>[{id:'me',title:MINE.cfg.title,fabric:MINE.cfg.fabric,label:MINE.cfg.label||{a:MINE.cfg.title,b:'',ink:[],pen:PENS[0]},count:loaded?MINE.cards.length:null}];
+const grainOf=(()=>{let t;return()=>{if(t)return t;const W=512,H=192,c=el('canvas',{width:W,height:H}),x=c.getContext('2d'),d=x.createImageData(W,H),R=n=>{const v=Math.sin(n*91.7+3.1)*43758.5453;return v-Math.floor(v)},S=q=>q*q*(3-2*q),N=(a,b,m,n)=>{const i=Math.floor(a),j=Math.floor(b),u=S(a-i),v=S(b-j),f=(p,q)=>R((p%m)*57+(q%n)*131);return(f(i,j)*(1-u)+f(i+1,j)*u)*(1-v)+(f(i,j+1)*(1-u)+f(i+1,j+1)*u)*v};
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const v=N(i/64,j/3,8,64)*.6+N(i/16,j/1.5,32,128)*.4,n=(j*W+i)*4;d.data[n]=60;d.data[n+1]=22;d.data[n+2]=6;d.data[n+3]=clamp((v-.36)*330,0,120)}x.putImageData(d,0,0);return t=c}})();
+function shelfPaint(cv,W,H,G){const z=Math.min(3,devicePixelRatio||1),pad=22,x=cv.getContext('2d');cv.width=Math.round((W+pad*2)*z);cv.height=Math.round((H+pad*2)*z);cv.style.cssText=`left:${-pad}px;top:${-pad}px;width:${W+pad*2}px;height:${H+pad*2}px`;x.setTransform(z,0,0,z,pad*z,pad*z);
+  const lin=(a,b,c,d,...q)=>{const g=x.createLinearGradient(a,b,c,d);q.forEach((k,i)=>g.addColorStop(i/(q.length-1),k));return g},poly=(p,f)=>{x.beginPath();p.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.closePath();x.fillStyle=f;x.fill()};
+  const wood=(a,b,w,h,up,r=0)=>{x.save();x.beginPath();x.roundRect(a,b,w,h,r);x.fillStyle=up?lin(a,0,a+w,0,'#7c3b20','#ab5b32','#7c3b20'):lin(0,b,0,b+h,'#b9683a','#8d4526');x.fill();x.clip();if(up){x.translate(a+w,b);x.rotate(Math.PI/2)}else x.translate(a,b);x.fillStyle=x.createPattern(grainOf(),'repeat');const s=.7;x.scale(s,s);x.fillRect(0,0,(up?h:w)/s,(up?w:h)/s);x.restore()};
+  const{post,top,brd,drw,ch,L,R,vx,vy}=G,far=(a,b)=>[vx+(a-vx)*.84,vy+(b-vy)*.84];
+  x.save();x.shadowColor='#000b';x.shadowBlur=26*z;x.shadowOffsetY=8*z;x.fillStyle='#3a1a0c';x.fillRect(4,8,W-8,H-10);x.restore();
+  for(let i=0;i<3;i++){const a=top+i*(ch+brd),b=a+ch,q=[far(L,a),far(R,a),far(R,b),far(L,b)];x.save();x.beginPath();x.rect(L,a,R-L,ch);x.clip();
+    poly(q,lin(0,q[0][1],0,q[3][1],'#0f4a49','#1c7a74','#1a716b','#176862'));poly([[L,a],[R,a],q[1],q[0]],'#4b230f');poly([[L,b],[R,b],q[2],q[3]],lin(0,q[3][1],0,b,'#54290f','#a55a31'));poly([[L,a],q[0],q[3],[L,b]],lin(L,0,q[0][0],0,'#74391d','#552811'));poly([[R,a],q[1],q[2],[R,b]],lin(q[1][0],0,R,0,'#552811','#74391d'));
+    poly([q[0],q[1],[q[1][0],q[1][1]+ch*.24],[q[0][0],q[0][1]+ch*.24]],lin(0,q[0][1],0,q[0][1]+ch*.24,'#000000a0','#0000'));x.fillStyle=lin(0,a,0,a+ch*.12,'#0006','#0000');x.fillRect(L,a,R-L,ch*.12);x.restore()}
+  wood(0,top*.6,post,H-top*.6,1);wood(W-post,top*.6,post,H-top*.6,1);const dy=top+3*(ch+brd);x.fillStyle='#5c2b14';x.fillRect(post*.6,dy,W-post*1.2,drw);
+  for(let k=0;k<2;k++){const dw=(R-L-W*.03)/2,dx=L+W*.01+k*(dw+W*.01),h=drw*.78,y=dy+drw*.1;wood(dx,y,dw,h,0,3);x.strokeStyle='#6b3319';x.lineWidth=1.5;x.beginPath();x.roundRect(dx+5,y+5,dw-10,h-10,2);x.stroke();x.beginPath();x.arc(dx+dw/2,y+h/2,Math.max(4,W*.011),0,7);x.fillStyle=lin(0,y+h/2-5,0,y+h/2+5,'#f3e0a8','#a88843');x.fill();x.strokeStyle='#4a2411';x.lineWidth=1;x.stroke()}
+  for(let i=0;i<3;i++){const y=top+(i+1)*ch+i*brd;x.fillStyle='#0007';x.fillRect(L,y+brd,R-L,3);wood(post*.6,y,W-post*1.2,brd);x.fillStyle='#ffd9a880';x.fillRect(post*.6,y,W-post*1.2,1.3);if(i===1)continue;
+    const w=clamp(W*.2,78,124),h=clamp(brd*1.02,14,21);x.beginPath();x.roundRect(vx-w/2,y+(brd-h)/2,w,h,2);x.fillStyle=lin(0,y,0,y+brd,'#f3e0a8','#d6b872','#a88843');x.fill();x.strokeStyle='#6d5320';x.stroke();x.fillStyle='#2a1d0c';x.font=`700 ${h*.72}px "Public Sans",sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(i?'Friends':'My binders',vx,y+brd/2+.8)}
+  wood(0,H-brd*.6,W,brd*.6);wood(-W*.014,0,W*1.028,top,0,3)}
+// sides and tops of the binders, drawn toward the same far point as the shelf itself
+function shelfSides(row){const G=shG,c=row.firstChild,sl=row.scrollLeft;if(!G)return;let i=0;for(const b of c.querySelectorAll('.bk')){i++;const x=G.L+b.offsetLeft-sl,y=+row.dataset.y+b.offsetTop,w=b.offsetWidth,h=b.offsetHeight,f=(a,d)=>[G.vx+(a-G.vx)*.891-x,G.vy+(d-G.vy)*.891-y],p=q=>q.map(v=>v.map(n=>n.toFixed(1)).join(',')).join(' '),R=x+w,B=y+h;b.style.zIndex=x>G.vx?400-i:i; // the ones nearer the middle hide the sides of the ones further out
+  const side=R<G.vx?[[w-1,1],f(R,y),f(R,B),[w-1,h]]:x>G.vx?[[1,1],f(x,y),f(x,B),[1,h]]:null,top=y>G.vy?[[1,1],f(x,y),f(R,y),[w-1,1]]:null,s=b.querySelector('.sd').children;s[0].setAttribute('points',top?p(top):'');s[1].setAttribute('points',top?p(top):'');s[2].setAttribute('points',side?p(side):'');s[3].setAttribute('points',side?p(side):'')}
+  const g=row.parentNode.querySelectorAll('.shgo[data-r="'+row.dataset.r+'"]');if(g.length){g[0].hidden=sl<4;g[1].hidden=sl>row.scrollWidth-row.clientWidth-4}}
+function bookEl(o,bw,bh){const l=ink(o.label),fab=FABS[o.fabric]||FABS.Charcoal,s=sv('svg',{class:'sd','aria-hidden':'true'},sv('polygon',{fill:fab}),sv('polygon',{fill:'#0005'}),sv('polygon',{fill:fab}),sv('polygon',{fill:'#0008'}));l.setAttribute('transform','translate(100 0) rotate(90)');
+  const ring=el('i',{className:'ring'});ring.style.cssText=`height:${bw*.28}px;top:${bh*.92-bw*.14}px`;const b=el('button',{className:'bk'+(o.gone?' gone':'')+(shAway===o.id?' away':'')},s,el('span',{className:'sp'},el('span',{className:'lbl'},sv('svg',{viewBox:'0 0 100 550',preserveAspectRatio:'none','aria-hidden':'true'},l)),el('span',{className:'sleeve'}),ring));if(o.fresh)b.append(el('span',{className:'n',textContent:o.fresh>99?'99+':o.fresh}));
+  b.dataset.id=o.id;b.style.setProperty('--fab',fab);const t=(o.name?o.name+': ':'')+o.title;b.title=t;b.setAttribute('aria-label',[o.gone?t+', not shared any more':'Take down '+t,o.count!=null?`${o.count} ${o.count===1?'card':'cards'}`:'',o.fresh?o.fresh+' new':''].filter(Boolean).join(', '));b.onclick=()=>takeDown(o.id);return b}
+function shelfFit(){const S=$('shelf'),doc=document.documentElement;if(shelved)shAt=[document.querySelector('header').getBoundingClientRect().bottom+6,doc.clientHeight-document.querySelector('footer').getBoundingClientRect().top+4];S.style.top=shAt[0]+'px';S.style.bottom=shAt[1]+'px';paintShelf()}
+function paintShelf(){const S=$('shelf'),aw=S.clientWidth-28,ah=S.clientHeight-8;if(aw<100||ah<40)return;let H=Math.max(440,Math.min(ah,900)),W=Math.min(aw,640,H*.82);H=Math.min(H,W*1.72);W=Math.round(W);H=Math.round(H);
+  const own=cfgOk||loaded||!/^Loading/.test(state)?mine():[],fr=FR.map(f=>{const l=looks.get(f.id);return{id:f.id,title:f.title,name:f.name,fabric:f.fabric,label:friendLabel(f),gone:!!l?.gone,count:l?.ids?.length,fresh:l?.ids?l.ids.filter(i=>!f.seen.includes(i)).length:0}}),sig=JSON.stringify([W,H,ah,devicePixelRatio,own,fr,shAway]);if(sig===shSig)return;
+  const C=$('case'),post=W*.04,top=H*.03,brd=H*.022,drw=H*.115,ch=(H-top-brd*3.6-drw)/3,L=post,R=W-post,same=shG?.W===W&&shG.H===H&&shG.z===devicePixelRatio;shSig=sig;S.style.overflowY=H>ah?'auto':'hidden';C.style.cssText=`width:${W}px;height:${H}px;margin-top:${Math.max(4,(ah-H)*.4)}px`;shG={W,H,z:devicePixelRatio,post,top,brd,drw,ch,L,R,vx:W/2,vy:H*.42};
+  if(!same||!C.querySelector('canvas')){const cv=el('canvas');cv.setAttribute('aria-hidden','true');C.querySelector('canvas')?.remove();C.prepend(cv);shelfPaint(cv,W,H,shG);document.fonts?.load('700 14px "Public Sans"').then(()=>cv.isConnected&&shelfPaint(cv,W,H,shG)).catch(()=>{})}
+  const was=document.activeElement?.closest?.('#case')?document.activeElement.dataset.id:null,sls=[...C.querySelectorAll('.shrow')].map(r=>r.scrollLeft);C.querySelectorAll('.shrow,.shgo').forEach(e=>e.remove());
+  const S0=.965,bh=ch*.83,bw=bh*.88/3.6,gap=bw*1.1,pad=(shG.vx-(shG.vx-L)*S0)-L+bw*.35,fits=Math.max(1,Math.floor((R-L-pad*1.6)/gap)),rows=[own.slice(0,fits),own.slice(fits),fr];
+  rows.forEach((list,i)=>{const y=top+i*(ch+brd),b=y+ch,base=shG.vy+(b-shG.vy)*S0-1,n=list.length+(i===2?1:0),box=el('div',{className:'shin'}),row=el('div',{className:'shrow'},box);row.dataset.r=i;row.dataset.y=y;row.style.cssText=`left:${L}px;top:${y}px;width:${R-L}px;height:${ch}px`;if(n){row.setAttribute('role','group');row.setAttribute('aria-label',i===2?'Friends':'My binders')}
+    const need=pad*2+n*gap;box.style.width=Math.max(R-L,need>R-L?need:0)+'px';const put=(e,j)=>{e.style.left=pad+j*gap+'px';e.style.top=base-bh-y+'px';e.style.width=bw+'px';e.style.height=bh+'px';box.append(e)};list.forEach((o,j)=>put(bookEl(o,bw,bh),j));
+    if(i===2){const a=el('button',{className:'bkadd',textContent:'+',title:'Add a friend',onclick:()=>{$('frb').click();$('frc').focus()}});a.setAttribute('aria-label','Add a friend');a.dataset.id='+';put(a,list.length)}
+    C.append(row);if(need>R-L){row.scrollLeft=sls[i]||0;row.onscroll=()=>shelfSides(row);row.onwheel=e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){row.scrollLeft+=e.deltaMode?e.deltaY*16:e.deltaY;e.preventDefault()}};for(const d of[-1,1]){const g=el('button',{className:'shgo',textContent:d<0?'‹':'›',onclick:()=>row.scrollBy({left:d*(R-L)*.7,behavior:still?'auto':'smooth'})});g.dataset.r=i;g.setAttribute('aria-label',d<0?'Earlier binders':'More binders');g.style.cssText=`top:${y+ch/2-22}px;${d<0?`left:${L+2}px`:`left:${R-38}px`}`;C.append(g)}}shelfSides(row)});
+  if(was!=null)C.querySelector(`[data-id="${was}"]`)?.focus({preventScroll:true});if(shelved)hint()}
+const shelfHint=()=>!loaded&&!/^Loading/.test(state)?state:(matchMedia('(pointer:fine)').matches?'Click':'Tap')+' a binder to take it down.';
+// between shelf and hand. The real binder makes the trip: turned until its spine faces the viewer, it is placed exactly over the one on the shelf
+let BX=0,BY=0,BT=1;
+const shMode=on=>{shelved=on;document.body.classList.toggle('atshelf',on);$('shelf').classList.toggle('behind',!on);$('shelf').inert=!on};
+function offShelf(id){if(!shelved)return;shAway=id;shMode(false);paintShelf();render()}
+function toShelf(){k=-1;shAway=shOpen='';BX=BY=0;BT=1;shMode(true);render();shelfFit();hint()}
+const bookOn=id=>$('case').querySelector(`.bk[data-id="${id}"]`);
+const spineAt=r=>{RX=-14;RY=90-yaw;Z=.25;BX=BY=0;BT=1;for(let i=0;i<5;i++){pose(0);const q=$('bind').querySelector('.spine').getBoundingClientRect(),h=r.height/q.height;Z*=h;BT*=r.width/q.width/h;BX+=r.x+r.width/2-q.x-q.width/2;BY+=r.y+r.height/2-q.y-q.height/2}return{RX,RY,Z,BX,BY,BT}};
+const bkRun=(ms,f)=>new Promise(r=>{const s=performance.now(),g=()=>{const t=clamp((performance.now()-s)/ms,0,1);f(t);t<1?requestAnimationFrame(g):r()};g()}),ease3=t=>t<.5?4*t*t*t:1-((2-2*t)**3)/2;
+const shRing=()=>{const s=$('bind').querySelector('.spine'),D=DP(),h=PH+U*.26,g=el('i',{className:'ring'});g.style.cssText=`height:${D*.28*BT}px;top:${h*.92-D*.14*BT}px`;s.append(g);return g};
+const shStep=(a,b,v,up,ring)=>{const m=q=>a[q]+(b[q]-a[q])*v;RX=m('RX');RY=m('RY');BX=m('BX');BY=m('BY');BT=m('BT');Z=Math.exp(Math.log(a.Z)+(Math.log(b.Z)-Math.log(a.Z))*v)*(1+up*.16);pose(0);ring.style.opacity=1-v};
+const HAND={RX:0,RY:0,Z:1,BX:0,BY:0,BT:1};
+async function takeDown(id){if(busy||!shelved||document.querySelector('dialog[open]'))return;const me=id==='me',b=bookOn(id);b?.scrollIntoView({block:'nearest',inline:'nearest'});const r=b?.getBoundingClientRect(),keys=document.activeElement===b&&b.matches(':focus-visible');
+  if(!me&&looks.get(id)?.gone){toast('That binder is not shared any more.');return $('frb').click()}
+  if(!me){shOpen=id;history.pushState(null,'','#b='+id);await route();if(VIEW?.id!==id)return}else offShelf(id);
+  if(!still&&r){busy=true;document.body.classList.add('flying');$('stage').classList.add('fly');const a=spineAt(r),ring=shRing();try{await bkRun(860,t=>{const u=ease3(clamp(t/.32,0,1)),v=ease3(clamp((t-.16)/.84,0,1));shStep(a,HAND,v,u*(1-v),ring);if(t>.6)document.body.classList.remove('flying')})}finally{document.body.classList.remove('flying');$('stage').classList.remove('fly');RX=RY=BX=BY=0;Z=BT=1;busy=false;render()}}
+  if(keys)$('next').focus();shOpenNow()}
+// a friend's binder has nothing to rename or customize, so it opens by itself once its cards are here
+const shOpenNow=()=>{if(shOpen&&VIEW?.id===shOpen&&VIEW.n&&!busy&&k<0){shOpen='';turn(1)}};
+async function putBack(){if(shelved||busy||ghost||pick!=null||document.querySelector('dialog[open]'))return;if(draft)return toast('Save or cancel the cards you moved first.');if(k>=0){await turn(-1,-1);if(k>=0)return}
+  const id=VIEW?VIEW.id:'me',b=bookOn(id),keys=document.activeElement?.matches?.(':focus-visible');$('title').blur();rv=null;shOpen='';
+  if(b&&!still){busy=true;b.scrollIntoView({block:'nearest',inline:'nearest'});const r=b.getBoundingClientRect(),y=RY-Math.round(RY/360)*360,a={RX,RY:y,Z,BX:0,BY:0,BT:1},e=spineAt(r),ring=shRing();document.body.classList.add('flying');$('stage').classList.add('fly');$('shelf').classList.remove('behind');
+    try{await bkRun(800,t=>{const v=ease3(clamp(t/.84,0,1)),u=1-ease3(clamp((t-.66)/.34,0,1));shStep(a,e,v,u*v,ring)})}finally{document.body.classList.remove('flying');$('stage').classList.remove('fly');busy=false;RX=RY=BX=BY=0;Z=BT=1}}
+  if(VIEW){history.pushState(null,'',location.pathname);await route()}else toShelf();if(keys)bookOn(id)?.focus()}
+// a tap beside the closed binder. Same rules as beside the open one
+// (looser, though: on a phone the closed binder fills most of the screen, so the help text and the space beside the Open button count too)
+const offBinder=(x,y)=>{if(shelved||k>=0||busy||ghost||pick!=null||performance.now()-dlgAt<450||performance.now()-shutAt<350)return false;const near=(e,p)=>{const r=e.getBoundingClientRect();return r.width&&x>r.left-p&&x<r.right+p&&y>r.top-p&&y<r.bottom+p};
+  return![...$('bind').querySelectorAll('.cover,.spine,.back')].some(e=>near(e,2))&&![...document.querySelectorAll('header button,header h1 input,footer button')].some(e=>near(e,8))};
+$('putb').onclick=()=>putBack();addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&k<0&&!shelved&&!document.querySelector('dialog[open]')&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();putBack()}});
+new ResizeObserver(()=>shelfFit()).observe($('shelf'));addEventListener('resize',()=>shelfFit());new ResizeObserver(()=>shelved&&shelfFit()).observe(document.querySelector('footer'));setTimeout(()=>paintShelf(),1500);
+if(/^#b=[a-z0-9]{10}$/.test(location.hash))shMode(false);else shMode(true);shelfFit();
 
 /* ---------- sync between someone's own devices ---------- */
 // SY.r notes for every item: h = what is here, s = what the service has, t = when it was last changed here. h different from s means it still has to go up.
@@ -1367,8 +1464,8 @@ async function start(){const use=window.binderStore;
   db=await use('db');gotDb();
   if(!db){state='This browser is blocking storage, so cards cannot be kept. Try a normal window instead of a private one.';clearTimeout(slow);return hint()}
   startShares();startSync();
-  db.doc('binder/main').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.exists)return;cfgOk=true;if(s.exists){const d=s.data();MINE.cfg={...d,title:typeof d.title==='string'&&d.title?d.title:'Box card binder'}}soon();if(VIEW)return;cfg=MINE.cfg;setTitle();if(!ghost&&!lab)render()},()=>{});
-  db.collection('cards').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length&&!loaded)return;clearTimeout(slow);loaded=true;MINE.cards=s.docs.map(d=>({...d.data(),id:d.id})).filter(c=>c.front&&c.name);soon();if(VIEW)return;cards=MINE.cards;place();if(!ghost&&!lab)render()},()=>{clearTimeout(slow);state='The cards could not be loaded. Reopen the page to try again.';loaded||hint()})}
+  db.doc('binder/main').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.exists)return;cfgOk=true;if(s.exists){const d=s.data();MINE.cfg={...d,title:typeof d.title==='string'&&d.title?d.title:'Box card binder'}}soon();paintShelf();if(VIEW)return;cfg=MINE.cfg;setTitle();if(!ghost&&!lab)render()},()=>{});
+  db.collection('cards').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length&&!loaded)return;clearTimeout(slow);loaded=true;MINE.cards=s.docs.map(d=>({...d.data(),id:d.id})).filter(c=>c.front&&c.name);soon();paintShelf();if(VIEW)return;cards=MINE.cards;place();if(!ghost&&!lab)render()},()=>{clearTimeout(slow);state='The cards could not be loaded. Reopen the page to try again.';loaded||hint()})}
 let gotDb;const ready=new Promise(r=>gotDb=r);
 start();route();
 }

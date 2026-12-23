@@ -259,7 +259,7 @@ async function binders(request, env, url, p, get) { // everything under /api/bin
     if (get) {
       const seen = +(url.searchParams.get('n') || 0); if (seen && await b.version() === seen) return json({ n: seen, same: true });
       const v = await b.read(); if (!v) throw new Refuse(404, 'This binder is not shared any more.');
-      if (url.searchParams.has('brief')) return json({ n: v.n, at: v.at, title: v.binder.title, name: v.binder.name, fabric: v.binder.fabric, ids: v.binder.cards.map(c => c.id) }); return json({ n: v.n, at: v.at, ...v.binder });
+      if (url.searchParams.has('brief')) return json({ n: v.n, at: v.at, title: v.binder.title, name: v.binder.name, fabric: v.binder.fabric, label: v.binder.label || null, ids: v.binder.cards.map(c => c.id) }); return json({ n: v.n, at: v.at, ...v.binder });
     }
     if (request.method === 'PUT' && m[3]) { const k = await key(); if (!FILE.test(m[3])) throw new Refuse(400, 'That is not a picture.'); const u = await body(request, m[3].startsWith('mv-') ? MOTION : PHOTO), type = kind(u); if (!type || u.length < 100) throw new Refuse(415, 'Only JPEG, PNG and WebP pictures can be shared.'); told(await b.putFile(k, m[3], type, u.buffer)); return json({ ok: true }); }
     if (request.method === 'PUT' && !m[2]) { const k = await key(); let d; try { d = JSON.parse(new TextDecoder().decode(await body(request, LIST))); } catch (e) { throw e instanceof Refuse ? e : new Refuse(400, 'That is not a binder.'); } const { binder, files } = tidy(d.binder), a = told(await b.publish(k, d.base, binder, [...files], d.same)); return json({ n: a.n, at: a.at }); }

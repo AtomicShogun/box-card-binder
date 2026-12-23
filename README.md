@@ -13,7 +13,8 @@ Once it has been opened, it also works offline.
 
 ## Moving around
 
-- **Open and close:** tap the cover to open the binder. Tap the empty space around it to close it from any page.
+- **The bookshelf:** the app opens to a bookshelf. The top two shelves are for your own binder, the third is for friends' binders and slides sideways when it is full. Tap a binder to take it down. A red number means a friend added cards.
+- **Open and close:** tap the cover to open the binder. Tap the empty space around it to close it from any page, and tap there once more to put it back on the shelf. A friend's binder opens by itself. Shared links go straight to the binder.
 - **Look at a card:** tap it. It turns slowly by itself until you touch it, press one of its buttons or scroll its details. On a phone, scrolling moves the line between the card and its details; on a computer they sit side by side. Tap beside the card to go back.
 - **Move cards:** press and hold a card (or drag it with a mouse), then drop it in any pocket. Dropping it on another card swaps the two. Nothing changes for good until **Save**; **Cancel** puts everything back.
 - **Rename the binder:** close it, then tap its name.
