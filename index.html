@@ -195,7 +195,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <div class="row" id="bkq" hidden><span id="bkm"></span><button id="bky" class="go">Restore</button><button id="bkn">Cancel</button></div>
 <p class="meta" id="tmdb" style="margin:0;font-size:14px">Series logos: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener"><img src="icons/tmdb.svg" alt="TMDB" height="16"></a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p><p class="err" id="lerr" role="alert" hidden></p></div></dialog>
 <dialog id="ins" aria-labelledby="iname">
-<div id="view" tabindex="0" aria-label="Card in 3D. Arrow keys turn it, F flips it, plus and minus zoom, R resets.">
+<div id="view" tabindex="0" aria-label="Card in 3D. Arrow keys turn it, F flips it, plus and minus zoom, R resets. Escape or a tap beside the card goes back to the binder.">
 <div id="card"></div>
 <div id="tools"><button id="mode" aria-pressed="false">Move</button><button id="flip">Flip</button><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button><button id="reset">Reset</button></div>
 </div>
@@ -582,7 +582,7 @@ const kick=()=>{raf=raf||requestAnimationFrame(tick)};
 const front=()=>Math.round(S.w/360)*360;
 const day=d=>{const[y,m,x]=String(d).split('-').map(Number);return y&&m&&x?new Date(y,m-1,x).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):''};
 const meta=c=>[c.grade,c.scale].filter(Boolean).join(' ');
-function inspect(c,from){cur=c;moving=false;modeUI();const d=$('ins');if(!d.open)d.showModal();$('view').focus({preventScroll:true});
+function inspect(c,from){openAt=performance.now();cur=c;moving=false;modeUI();const d=$('ins');if(!d.open)d.showModal();$('view').focus({preventScroll:true});
   details();buildCard();sizeCard();S=home();vel={w:0,p:0};
   if(from&&!still){const r=from.getBoundingClientRect(),v=$('view').getBoundingClientRect();S.x=r.x+r.width/2-(v.x+v.width/2);S.y=r.y+r.height/2-(v.y+v.height*.46);S.s=clamp(r.height/CH,.1,.6);S.w=-150;S.p=15;aim={...home(),w:-14,p:6}}
   draw();kick()}
@@ -612,7 +612,12 @@ let last=0;const up=e=>{if(!P.delete(e.pointerId))return;if(performance.now()-la
 for(const t of['pointerup','pointercancel'])$('view').addEventListener(t,up);
 $('view').addEventListener('contextmenu',e=>e.preventDefault());
 $('view').addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),true)},{passive:false});
-$('view').addEventListener('dblclick',e=>{if(!e.target.closest('#tools'))reset()});
+// a tap on the empty space around the card goes back to the binder. Not after a drag, a pinch, a tap that only stops a spin, or right after opening.
+let tapAt=null,openAt=0;
+$('view').addEventListener('pointerdown',e=>{tapAt=e.target.closest('#tools')||e.button||P.size>0?null:{x:e.clientX,y:e.clientY,far:false,spun:Math.hypot(vel.w,vel.p)>.6}},true);
+$('view').addEventListener('pointermove',e=>{if(tapAt&&Math.hypot(e.clientX-tapAt.x,e.clientY-tapAt.y)>8)tapAt.far=true},true);
+$('view').addEventListener('click',e=>{const t=tapAt;tapAt=null;if(!t||t.far||t.spun||performance.now()-openAt<450||e.target.closest('#tools'))return;const r=$('card').getBoundingClientRect(),pad=16;if(t.x<r.left-pad||t.x>r.right+pad||t.y<r.top-pad||t.y>r.bottom+pad)$('ins').close()});
+$('view').addEventListener('dblclick',e=>{if(!e.target.closest('#tools')&&cur)reset()});
 const zoom=(f,now)=>{const s=clamp((aim?.s??S.s)*f,.3,5);if(now){S.s=s;if(aim)aim.s=s}else aim={...S,...aim,s};kick()};
 const reset=()=>{vel={w:0,p:0};aim={...home(),w:front()};kick()},flip=()=>{vel={w:0,p:0};aim={...S,...aim,w:(Math.round((aim?.w??S.w)/180)+1)*180,p:0};kick()};
 $('zin').onclick=()=>zoom(1.35);$('zout').onclick=()=>zoom(1/1.35);$('reset').onclick=reset;$('flip').onclick=flip;$('mode').onclick=()=>{moving=!moving;modeUI()};
