@@ -25,9 +25,9 @@ input,textarea,select{font:16px/1.4 "Public Sans",system-ui,sans-serif;color:#ff
 dialog{color:var(--ink);border:0;padding:0}dialog::backdrop{background:#000000a6}
 .on{background:#fff!important;color:#17181b!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@supports(-webkit-touch-callout:none){:root{--lift:min(env(safe-area-inset-top),34px)}}
+:root.ios-app{--lift:34px}@media(orientation:landscape) and (max-height:500px){:root.ios-app{--lift:0px}}
 header{margin-top:var(--lift)}
-</style></head><body>
+</style><script>if(navigator.standalone&&navigator.maxTouchPoints)document.documentElement.classList.add("ios-app")</script></head><body>
 
 <style>
 #room{position:fixed;inset:-40px;z-index:-1;overflow:hidden}
@@ -97,11 +97,13 @@ header h1{margin-right:auto;flex:1 1 200px;display:flex;align-items:center;max-w
 #ghost{position:fixed;z-index:9;pointer-events:none;border-radius:6px;overflow:hidden;box-shadow:0 24px 30px #0008;transform:translate(-50%,-60%) rotate(-4deg) scale(1.12)}#ghost img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #ghost.land img{inset:auto;left:50%;top:50%;width:139.7%;height:71.6%}
 footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;padding:10px 16px 12px;z-index:5}
+#home svg{width:22px;height:22px;display:none}@media(max-width:560px){#home svg{display:block}}
 #where{min-width:9.5em;text-align:center;font-variant-numeric:tabular-nums}
 #hint{flex-basis:100%;text-align:center;margin:0;font-size:15px;color:var(--soft)}
 #hint button{min-height:44px;padding:0 6px;background:none;text-decoration:underline;font-size:15px}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#17181b;padding:12px 18px;border-radius:8px;max-width:min(480px,90vw);z-index:99;font-weight:500}
-@media(max-width:560px){header{padding:8px 12px}#title{font-size:22px}#hint{min-height:3em}header h1{flex:1 1 calc(100% - 60px)}header button:not(.ic){flex:1 1 auto;padding:0 6px;font-size:14px;white-space:nowrap}}
+@media(max-width:560px){header{padding:8px 12px}#title{font-size:22px}#hint{min-height:3em}footer{position:relative}#where{min-width:7.2em}#home{position:absolute;right:8px;top:10px;width:44px;padding:0}#home span{display:none}header h1{flex:1 1 calc(100% - 60px)}header button:not(.ic){flex:1 1 auto;padding:0 6px;font-size:14px;white-space:nowrap}}
+@media(max-width:398px){#where{min-width:0}footer{column-gap:8px}}
 </style>
 <div id="room" aria-hidden="true"><svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
 <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#5b3a86"/><stop offset=".5" stop-color="#ef6a4c"/><stop offset="1" stop-color="#ffc861"/></linearGradient><linearGradient id="wall" x2="0" y2="1"><stop stop-color="#b8743a"/><stop offset="1" stop-color="#8d4a2a"/></linearGradient><linearGradient id="lava" x2="0" y2="1"><stop stop-color="#ff5b8a"/><stop offset="1" stop-color="#ffb13d"/></linearGradient><radialGradient id="glow"><stop stop-color="#ffd98a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient><radialGradient id="tv"><stop stop-color="#c9fff4"/><stop offset="1" stop-color="#2fa7a5"/></radialGradient><pattern id="wp" width="80" height="80" patternUnits="userSpaceOnUse"><path d="M40 0V80" stroke="#d99a4e" stroke-width="16"/><circle cx="0" cy="40" r="11" fill="#e0a552"/><circle cx="80" cy="40" r="11" fill="#e0a552"/></pattern></defs>
@@ -133,7 +135,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 </header>
 <main id="stage" aria-label="Binder"><div id="bind"></div></main>
 <footer>
-<button id="prev">Back</button><span id="where" aria-live="polite">Closed</span><button id="next">Open</button><button id="home" hidden>Reset view</button><button id="inst" hidden>Install app</button>
+<button id="prev">Back</button><span id="where" aria-live="polite">Closed</span><button id="next">Open</button><button id="home" aria-label="Reset view" title="Reset view" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.500v5h5"/><path d="M4.600 9.500A8.200 8.200 0 1 1 4 14"/></svg><span>Reset view</span></button><button id="inst" hidden>Install app</button>
 <p id="hint">Loading your cards</p>
 </footer>
 
@@ -1053,6 +1055,7 @@ return{turnPic,ripplePic}})();
 const okId=i=>/^[a-z0-9]{10}$/.test(i),okShare=s=>s&&okId(s.id)&&/^[a-z0-9]{32}$/.test(s.key)?{id:s.id,key:s.key,name:String(s.name||'').slice(0,40),photos:s.photos!==false,notes:!!s.notes,n:+s.n||0,sig:'',at:+s.at||0}:null;
 const okFriend=f=>f&&okId(f.id)?{id:f.id,title:String(f.title||'Box card binder').slice(0,50),name:String(f.name||'').slice(0,40),fabric:FABS[f.fabric]?f.fabric:'Charcoal',seen:(Array.isArray(f.seen)?f.seen:[]).filter(i=>typeof i==='string').slice(0,600),added:+f.added||Date.now()}:null;
 const NOMOVE='Up to date, but the moving preview could not be made on this device. Your link shows the still picture. Reopen the app to try again.';
+let syLost=0; // two devices at once can clear each other's fresh photos; sending again at once settles it
 let syMade=null,syNo='',syNow='',syWaits=false,SHARE=null,FR=[],syT=0,syBusy=false,syAgain=false,syMsg='',syClash=false,looks=new Map();
 const code=i=>i.slice(0,5)+'-'+i.slice(5),codeIn=t=>{t=t.trim().toLowerCase();const m=/(?:\/b\/|#b=)([a-z0-9]{10})(?![a-z0-9])/.exec(t);if(m)return m[1];t=t.replace(/[\s-]/g,'');return okId(t)?t:''};
 const once=path=>new Promise((r,j)=>{const u=db.doc(path).onSnapshot(s=>{r(s.exists?s.data():null);setTimeout(()=>u())},j)});
@@ -1081,7 +1084,7 @@ async function sync(force){if(!SHARE||!db||!loaded||!cfgOk||!LINKS)return;if(syB
     const send=async(name,blob)=>{for(let t=0;;t++)try{return await service('PUT',U+'/files/'+name,blob,key)}catch(e){if(e.status!==429||t>3||/tomorrow/.test(e.message))throw e;await new Promise(r=>setTimeout(r,15000))}};
     const lane=async()=>{for(let t;t=todo.shift();){const[f,max]=t;let p;try{p=await small(f,max)}catch{lost.add(f);continue}await send(f,p);n++;if(b.files.size>1)say(`${s.n?'Updating':'Sharing'} photo ${n} of ${n+todo.length}`)}};
     await Promise.all([lane(),lane(),lane()]);if(lost.size)b=bundle(s,lost);
-    const top=topOf(b.doc),tm=mark(top),pv='p'+tm,mv='mv-'+tm;let v=s.n;const put=async(motion,adding=false)=>{const done=await service('PUT',U,JSON.stringify({base:force&&v===s.n?at.n:v,binder:{...b.doc,preview:pv,motion},same:adding}),key),now=await once('share/main');v=done.n;if(now?.id===s.id){SHARE={...SHARE,...now,n:done.n,at:done.at,sig};await keepShare({n:done.n,at:done.at,sig,...(motion?{mo:tm}:{})})}syClash=false};
+    const top=topOf(b.doc),tm=mark(top),pv='p'+tm,mv='mv-'+tm;let v=s.n;const put=async(motion,adding=false)=>{const done=await service('PUT',U,JSON.stringify({base:force&&v===s.n?at.n:v,binder:{...b.doc,preview:pv,motion},same:adding}),key),now=await once('share/main');v=done.n;syLost=0;if(now?.id===s.id){SHARE={...SHARE,...now,n:done.n,at:done.at,sig};await keepShare({n:done.n,at:done.at,sig,...(motion?{mo:tm}:{})})}syClash=false};
     if(!have.has(pv))await send(pv,await preview(b.doc));
     if(!same)await put(have.has(mv)?mv:null);
     // `mo` marks a moving picture that is really online (older versions kept `mv`, which could be wrong). syNo: could not be made here, so not tried again until the app is reopened
@@ -1093,7 +1096,7 @@ async function sync(force){if(!SHARE||!db||!loaded||!cfgOk||!LINKS)return;if(syB
   try{navigator.locks?await navigator.locks.request('binder-share',job):await job()}
   catch(e){if(e.status===404){await db.doc('share/main').delete();SHARE=null;say('');toast('Your shared binder is no longer online. Share it again to get a new link.')}
     else if(e.status===409){syClash=true;say('This binder was also updated from another device, so this one has stopped sharing its changes.')}
-    else{const off=navigator.onLine===false||!e.status;say(off?'Waiting for a connection. Changes will be shared when you are back online.':(e.message||'The shared copy could not be updated.')+(e.status===413||e.status===507?'':' It will try again soon.'));if(e.status!==413&&e.status!==507)retry=off?6e4:3e5}}
+    else{const off=navigator.onLine===false||!e.status;say(off?'Waiting for a connection. Changes will be shared when you are back online.':(e.message||'The shared copy could not be updated.')+(e.status===413||e.status===507?'':' It will try again soon.'));if(e.status!==413&&e.status!==507)retry=e.status===422&&syLost++<4?1500:off?6e4:3e5}}
   finally{syBusy=false;if(syAgain)soon(500);else if(retry)soon(retry);paintShare2()}}
 addEventListener('online',()=>soon(500));
 
