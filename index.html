@@ -519,6 +519,9 @@ const pale=i=>{try{const c=el('canvas',{width:80,height:40}),x=c.getContext('2d'
 const toneOf=i=>i.naturalHeight>i.naturalWidth?'poster':pale(i)?'pale':'deep';
 const withLogo=(t,ok)=>{const u=logoOf(t);if(!u)return;const i=el('img',{alt:t,decoding:'async',draggable:false,crossOrigin:'anonymous'});i.onload=()=>{if(i.naturalWidth<2)return;i.className=toneOf(i);ok(i)};i.src=u};
 
+// the logo as a picture for canvases, or null if there is none (or no answer in four seconds)
+const logoPic=t=>new Promise(r=>{if(!t||!logoOf(t))return r(null);withLogo(t,r);setTimeout(()=>r(null),4000)});
+
 /* ---------- 3D inspector ---------- */
 let cur=null,S,aim,vel,raf=0,moving=false,CW=0,CH=0;const home=()=>({x:0,y:0,s:1,p:0,w:0});
 function sizeCard(){const v=$('view'),W=v.clientWidth,H=v.clientHeight-70,r=cur.land?88/63:63/88;CW=Math.min(W*.74,H*.86*r);CH=CW/r;$('card').style.cssText=`--cr:${curve(cur,!cur.land)};width:${CW}px;height:${CH}px;margin:${-CH/2}px 0 0 ${-CW/2}px`}
@@ -845,7 +848,7 @@ function wrap(x,t,w,max){const out=[];for(const para of String(t).split('\n')){l
   const cut=out.length>max,o=out.slice(0,max);return o.map((l,i)=>{let end=cut&&i===max-1?'…':'';while(l.length>1&&x.measureText(l+end).width>w){l=l.slice(0,-1).trimEnd();end='…'}return l+end})}
 async function sharePic(o){const c=o.c,W=1600,H=900,cv=el('canvas',{width:W,height:H}),x=cv.getContext('2d');
   await Promise.all(['700 60px','500 30px'].map(f=>document.fonts.load(f+' "Public Sans"').catch(()=>{})));
-  const[bg,card,...ph]=await Promise.all([roomImg().catch(()=>null),o.card?pull(c.front):null,...o.photos.map(pull)]);
+  const[bg,lg,card,...ph]=await Promise.all([roomImg().catch(()=>null),logoPic(c.series),o.card?pull(c.front):null,...o.photos.map(pull)]);
   x.fillStyle='#3b2016';x.fillRect(0,0,W,H);x.imageSmoothingQuality='high';if(bg)x.drawImage(bg,0,0,W,H);
   x.fillStyle='#140b0abf';x.fillRect(0,0,W,H);
   const rr=(a,b,w,h,q)=>{x.beginPath();x.roundRect(a,b,w,h,q)},shadow=on=>{x.shadowColor=on?'#000000b0':'transparent';x.shadowBlur=on?38:0;x.shadowOffsetY=on?20:0};
@@ -855,20 +858,26 @@ async function sharePic(o){const c=o.c,W=1600,H=900,cv=el('canvas',{width:W,heig
     shadow(true);rr(-w/2+5,-h/2+6,w,h,cr);x.fillStyle='#a39c8d';x.fill();shadow(false);cover(card,-w/2,-h/2,w,h,cr);
     if(c.finish!=='matte'){rr(-w/2,-h/2,w,h,cr);const g=x.createLinearGradient(-w/2,-h/2,w/2,h/2);g.addColorStop(0,'#ffffff40');g.addColorStop(.32,'#ffffff00');g.addColorStop(.7,'#ffffff00');g.addColorStop(.84,'#ffffff24');g.addColorStop(1,'#ffffff00');x.fillStyle=g;x.fill()}
     x.restore()}L+=w+92}
-  const w=Rr-L,info=[c.series,c.done&&'Finished '+day(c.done)].filter(Boolean),m=meta(c);x.textBaseline='alphabetic';
-  const title=(size,max)=>{x.font=`700 ${size}px ${SF}`;return wrap(x,c.name,w,max)};
+  const w=Rr-L,po=lg?.className==='poster',info=[(!lg||po)&&c.series,c.done&&'Finished '+day(c.done)].filter(Boolean),m=meta(c);x.textBaseline='alphabetic';
+  // the series logo. Dark ones sit on a piece of card stock, since they would vanish on the dark room
+  const fitL=(mw,mh)=>{const deep=lg.className==='deep',p=deep?14:0,z=Math.min((mw-2*p)/lg.naturalWidth,(mh-2*p)/lg.naturalHeight);return{deep,p,w:lg.naturalWidth*z+2*p,h:lg.naturalHeight*z+2*p}};
+  const putL=(g,a,b)=>{if(g.deep){rr(a,b,g.w,g.h,10);x.fillStyle='#cdc6b7';x.fill()}if(po){x.save();rr(a,b,g.w,g.h,8);x.clip()}x.drawImage(lg,a+g.p,b+g.p,g.w-2*g.p,g.h-2*g.p);if(po)x.restore()};
+  const title=(size,max,tw=w)=>{x.font=`700 ${size}px ${SF}`;return wrap(x,c.name,tw,max)};
   if(ph.length){ // photos on top, one tidy block of text underneath
     const top=72,h=560,gp=16,n=ph.length;
     if(n===1){const i=ph[0],z=Math.min(w/i.naturalWidth,h/i.naturalHeight),pw=i.naturalWidth*z,q=i.naturalHeight*z;cover(i,L,top+(h-q),pw,q,16)}
     else if(n===2){const a=(w-gp)/2;ph.forEach((i,j)=>cover(i,L+j*(a+gp),top,a,h,16))}
     else if(n===3){const a=(w-gp)*.6,b=w-gp-a,k2=(h-gp)/2;cover(ph[0],L,top,a,h,16);cover(ph[1],L+a+gp,top,b,k2,16);cover(ph[2],L+a+gp,top+k2+gp,b,k2,16)}
     else{const a=(w-gp)/2,b=(h-gp)/2;ph.slice(0,4).forEach((i,j)=>cover(i,L+(j%2)*(a+gp),top+(j>>1)*(b+gp),a,b,16))}
-    let y=top+h+78;x.fillStyle='#fff';let z=60;while(z>38&&(x.font=`700 ${z}px ${SF}`,x.measureText(c.name).width>w))z-=2;x.fillText(title(z,1)[0],L,y);
-    x.font=`500 31px ${SF}`;x.fillStyle='#f3e4d3';for(const l of wrap(x,[m,...info].filter(Boolean).join('   '),w,2)){y+=46;x.fillText(l,L,y)}
+    const g=lg&&fitL(Math.min(430,w*.5),po?200:180),tw=g?w-g.w-36:w,long=(z,k)=>title(z,k,tw).at(-1).endsWith('…');let z=60,rows=1;while(z>(g?50:38)&&long(z,1))z-=2;if(g&&long(z,1)){rows=2;z=58;while(z>40&&long(z,2))z-=2}
+    const N=title(z,rows,tw);let y=top+h+(N.length>1?66:78);x.fillStyle='#fff';N.forEach((l,i)=>x.fillText(l,L,y+i*z*1.06));y+=(N.length-1)*z*1.06;
+    x.font=`500 31px ${SF}`;x.fillStyle='#f3e4d3';for(const l of wrap(x,[m,...info].filter(Boolean).join('   '),tw,2)){y+=46;x.fillText(l,L,y)}
+    if(g)putL(g,Rr-g.w,top+h+26+Math.max(0,(po?200:180)-g.h)/2)
   }else{ // no photos: larger text beside the card
-    let ts=82,T=title(ts,3);while(ts>44&&T.at(-1).endsWith('…'))T=title(ts-=4,3);const lh=ts*1.1;x.font=`400 30px ${SF}`;const N=o.notes&&c.notes?wrap(x,c.notes,w,5):[],tall=T.length*lh+(m?66:0)+info.length*48+(N.length?30+N.length*44:0);let y=(H-tall)/2+70;
+    let ts=82,T=title(ts,3);while(ts>44&&T.at(-1).endsWith('…'))T=title(ts-=4,3);const lh=ts*1.1;x.font=`400 30px ${SF}`;const N=o.notes&&c.notes?wrap(x,c.notes,w,5):[],g=lg&&fitL(Math.min(460,w),po?230:170),tall=T.length*lh+(m?66:0)+(g?g.h+28:0)+info.length*48+(N.length?30+N.length*44:0);let y=(H-tall)/2+70;
     x.fillStyle='#fff';x.font=`700 ${ts}px ${SF}`;for(const l of T){x.fillText(l,L,y);y+=lh}
     if(m){x.font=`700 34px ${SF}`;const b=x.measureText(m).width+40;rr(L,y-62,b,56,8);x.fillStyle='#d9302a';x.fill();x.fillStyle='#fff';x.fillText(m,L+20,y-22);y+=46}
+    if(g){putL(g,L,y-32);y+=g.h+28}
     x.fillStyle='#f3e4d3';x.font=`500 33px ${SF}`;for(const l of info){x.fillText(wrap(x,l,w,1)[0],L,y);y+=48}
     if(N.length){y+=22;x.font=`400 30px ${SF}`;for(const l of N){x.fillText(l,L,y);y+=44}}}
   return new Promise((y,n)=>cv.toBlob(b=>b?y(b):n(new Error('The picture could not be made.')),'image/png'))}
@@ -988,7 +997,7 @@ const goOn=(o,f)=>{if(o.stop?.()){const e=new Error('stopped');e.stopped=true;th
 
 // the card turns once, slowly, lingers on its back, and rests on the front
 async function turnPic(o,opt={}){const c=o.c,OW=opt.w||1200,OH=OW*9/16,Z=OW/1600,ms=opt.ms||50,secs=opt.secs||5.2,rest=opt.rest||1800,hole={},still=await load(URL.createObjectURL(await sharePic({...o,hole})));
-  const{cx,cy,w,h,cr}=hole,[fi,bi]=await Promise.all([pull(c.front),c.back?pull(c.back):null]);let logo=null;if(!bi&&c.series)logo=await new Promise(r=>{withLogo(c.series,i=>r(i.className==='poster'?null:i));setTimeout(()=>r(null),4000);if(!logoOf(c.series))r(null)});
+  const{cx,cy,w,h,cr}=hole,[fi,bi]=await Promise.all([pull(c.front),c.back?pull(c.back):null]);let logo=bi?null:await logoPic(c.series);if(logo?.className==='poster')logo=null;
   const front=flat(w,h,cr,x=>fill(x,fi,w,h)),back=flat(w,h,cr,x=>bi?fill(x,bi,w,h):plainBack(x,c,w,h,logo));
   const card=el('canvas',{width:Math.ceil(w*1.3),height:Math.ceil(h*1.3)}),even=n=>2*Math.round(n/2),X=Math.max(0,even((cx-w*.62-60)*Z)),Y=Math.max(0,even((cy-h*.6-50)*Z)),X2=Math.min(OW,even((cx+w*.62+30)*Z)),Y2=Math.min(OH,even((cy+h*.6+80)*Z));
   const full=el('canvas',{width:OW,height:OH}),fx=full.getContext('2d',{alpha:false}),part=el('canvas',{width:X2-X,height:Y2-Y}),px=part.getContext('2d',{alpha:false});
@@ -1014,11 +1023,11 @@ return{turnPic,ripplePic}})();
 // Sharing puts a view-only copy of the binder online and keeps it current. The private key that allows changes stays on this device and in its backups.
 const okId=i=>/^[a-z0-9]{10}$/.test(i),okShare=s=>s&&okId(s.id)&&/^[a-z0-9]{32}$/.test(s.key)?{id:s.id,key:s.key,name:String(s.name||'').slice(0,40),photos:s.photos!==false,notes:!!s.notes,n:+s.n||0,sig:'',at:+s.at||0}:null;
 const okFriend=f=>f&&okId(f.id)?{id:f.id,title:String(f.title||'Box card binder').slice(0,50),name:String(f.name||'').slice(0,40),fabric:FABS[f.fabric]?f.fabric:'Charcoal',seen:(Array.isArray(f.seen)?f.seen:[]).filter(i=>typeof i==='string').slice(0,600),added:+f.added||Date.now()}:null;
-let SHARE=null,FR=[],syT=0,syBusy=false,syAgain=false,syMsg='',syClash=false,looks=new Map();
+let syMade=null,syNow='',syWaits=false,SHARE=null,FR=[],syT=0,syBusy=false,syAgain=false,syMsg='',syClash=false,looks=new Map();
 const code=i=>i.slice(0,5)+'-'+i.slice(5),codeIn=t=>{t=t.trim().toLowerCase();const m=/(?:\/b\/|#b=)([a-z0-9]{10})(?![a-z0-9])/.exec(t);if(m)return m[1];t=t.replace(/[\s-]/g,'');return okId(t)?t:''};
 const once=path=>new Promise((r,j)=>{const u=db.doc(path).onSnapshot(s=>{r(s.exists?s.data():null);setTimeout(()=>u())},j)});
 let shareQ=Promise.resolve();const keepShare=p=>shareQ=shareQ.catch(()=>{}).then(async()=>{const s=await once('share/main');if(s)await db.doc('share/main').set({...s,...p})}); // one change at a time, so none is lost
-const shareLink=i=>LINKS+'/b/'+i,ago=t=>{const m=Math.round((Date.now()-t)/6e4),f=(n,w)=>`${n} ${w}${n===1?'':'s'} ago`;return m<2?'just now':m<60?f(m,'minute'):m<1440?f(Math.round(m/60),'hour'):f(Math.round(m/1440),'day')};
+const shareLink=i=>LINKS+'/b/'+i+(i===SHARE?.id&&SHARE.mv?'?v='+SHARE.mv:''),ago=t=>{const m=Math.round((Date.now()-t)/6e4),f=(n,w)=>`${n} ${w}${n===1?'':'s'} ago`;return m<2?'just now':m<60?f(m,'minute'):m<1440?f(Math.round(m/60),'hour'):f(Math.round(m/1440),'day')};
 
 // what friends may see. Only what is named here ever leaves the device.
 function bundle(o,lost){const files=new Map(),use=(id,max)=>{if(!id||lost.has(id))return null;files.set(id,max);return id},c=MINE.cfg,spots=[...layout(MINE.cards)].filter(([,x])=>x.front&&!lost.has(x.front)).sort((a,b)=>a[0]-b[0]);
@@ -1033,21 +1042,21 @@ async function preview(doc){const W=1200,H=630,cv=el('canvas',{width:W,height:H}
 
 const soon=(ms=3000)=>{if(!SHARE||syClash)return;clearTimeout(syT);syT=setTimeout(()=>sync(),ms)};
 const say=t=>{syMsg=t;paintShare2()};
-async function sync(force){if(!SHARE||!db||!loaded||!cfgOk||!LINKS)return;if(syBusy){syAgain=true;return}syBusy=true;syAgain=false;let retry=0;
+async function sync(force){if(!SHARE||!db||!loaded||!cfgOk||!LINKS)return;if(syBusy){if(SHARE&&mark(JSON.stringify(bundle(SHARE,new Set()).doc))!==syNow)syAgain=true;return}syBusy=true;syNow='';syAgain=false;let retry=0;
   const job=async()=>{const s=await once('share/main');if(!s){SHARE=null;return}
-    const lost=new Set(),key=s.key,U='/api/binders/'+s.id;let b=bundle(s,lost),sig=mark(JSON.stringify(b.doc));const topOf=d=>JSON.stringify([d.title,d.name,d.cards.length,d.cards.slice(0,5).map(c=>[c.front,c.corner])]),same=sig===s.sig&&!force;if(same&&s.mv===mark(topOf(b.doc)))return say('');
+    const lost=new Set(),key=s.key,U='/api/binders/'+s.id;let b=bundle(s,lost),sig=syNow=mark(JSON.stringify(b.doc));const topOf=d=>JSON.stringify([d.title,d.name,d.cards.length,d.cards.slice(0,5).map(c=>[c.front,c.corner])]),same=sig===s.sig&&!force;if(same&&s.mv===mark(topOf(b.doc)))return say('');
     if(!s.n)say('Getting your binder ready');else if(!same)say('Updating');
     const at=await service('GET',U+'/files',null,key);if(at.n!==s.n&&!force){syClash=true;return say('This binder was also updated from another device, so this one has stopped sharing its changes.')}
     const have=new Set(at.files),todo=[...b.files].filter(([f])=>!have.has(f));let n=0;
     const send=async(name,blob)=>{for(let t=0;;t++)try{return await service('PUT',U+'/files/'+name,blob,key)}catch(e){if(e.status!==429||t>3||/tomorrow/.test(e.message))throw e;await new Promise(r=>setTimeout(r,15000))}};
     const lane=async()=>{for(let t;t=todo.shift();){const[f,max]=t;let p;try{p=await small(f,max)}catch{lost.add(f);continue}await send(f,p);n++;if(b.files.size>1)say(`${s.n?'Updating':'Sharing'} photo ${n} of ${n+todo.length}`)}};
     await Promise.all([lane(),lane(),lane()]);if(lost.size)b=bundle(s,lost);
-    const top=topOf(b.doc),tm=mark(top),pv='p'+tm,mv='mv-'+tm;let v=s.n;const put=async motion=>{const done=await service('PUT',U,JSON.stringify({base:force&&v===s.n?at.n:v,binder:{...b.doc,preview:pv,motion}}),key),now=await once('share/main');v=done.n;if(now?.id===s.id){SHARE={...SHARE,...now,n:done.n,at:done.at,sig};await keepShare({n:done.n,at:done.at,sig,...(motion?{mv:tm}:{})})}syClash=false};
+    const top=topOf(b.doc),tm=mark(top),pv='p'+tm,mv='mv-'+tm;let v=s.n;const put=async(motion,adding=false)=>{const done=await service('PUT',U,JSON.stringify({base:force&&v===s.n?at.n:v,binder:{...b.doc,preview:pv,motion},same:adding}),key),now=await once('share/main');v=done.n;if(now?.id===s.id){SHARE={...SHARE,...now,n:done.n,at:done.at,sig};await keepShare({n:done.n,at:done.at,sig,...(motion?{mv:tm}:{})})}syClash=false};
     if(!have.has(pv))await send(pv,await preview(b.doc));
     if(!same)await put(have.has(mv)?mv:null);
     // the moving picture for Discord links comes second, so friends never wait for it. A new change stops it, and it starts over after that
-    if(b.doc.cards.length&&s.mv!==tm&&!have.has(mv)){say('Up to date. Making the moving picture for Discord links.');let m=null;try{m=await ripplePic({title:b.doc.title,name:b.doc.name,count:b.doc.cards.length,cards:b.doc.cards},{stop:()=>syAgain||!SHARE,wait:async()=>{while($('sh').open&&!syAgain&&SHARE)await new Promise(r=>setTimeout(r,300))}})}catch(e){if(e.stopped)return;console.warn('no moving preview',e)}
-      if(m&&m.size<38e5){await send(mv,m);await put(mv)}else await keepShare({mv:tm})}
+    if(b.doc.cards.length&&s.mv!==tm&&!have.has(mv)){const tell=f=>say(`Up to date. Making the moving preview for Discord, ${Math.round(f*100)}%. Keep this app open until it is done.`);tell(0);let m=null;try{m=syMade?.mv===mv?syMade.m:await ripplePic({title:b.doc.title,name:b.doc.name,count:b.doc.cards.length,cards:b.doc.cards},{say:tell,stop:()=>syAgain||!SHARE,wait:async()=>{while($('sh').open&&!syAgain&&SHARE)await new Promise(r=>setTimeout(r,300))}})}catch(e){if(e.stopped)return;console.warn('no moving preview',e)}
+      if(m&&m.size<38e5){syMade={mv,m};await send(mv,m);syMade=null;await put(mv,true);if(syWaits){syWaits=false;toast('The moving preview is ready. Copy your binder link again to use it in Discord.')}}else await keepShare({mv:tm})}
     else if(s.mv!==tm)await keepShare({mv:tm});say('')};
   try{navigator.locks?await navigator.locks.request('binder-share',job):await job()}
   catch(e){if(e.status===404){await db.doc('share/main').delete();SHARE=null;say('');toast('Your shared binder is no longer online. Share it again to get a new link.')}
@@ -1073,7 +1082,7 @@ $('fgo').onclick=async()=>{frErr('fserr');if(!db||!loaded)return frErr('fserr','
   try{const r=await service('POST','/api/binders'),s=okShare({id:r.id,key:r.key,name:$('fs-name').value.trim(),photos:$('fs-photos').checked,notes:$('fs-notes').checked});await db.doc('share/main').set(s);SHARE=s;syClash=false;paintShare2();sync()}catch(e){frErr('fserr',e.message)}b.disabled=false;b.textContent='Share my binder'};
 for(const o of['photos','notes'])$('fs-'+o).onchange=async e=>{if(!SHARE)return;SHARE={...SHARE,[o]:e.target.checked};await keepShare({[o]:e.target.checked});soon(300)};
 const copyIt=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch{$('flink').select();toast('Copying is blocked here. Press and hold the code or link to copy it.')}};
-$('fcopy').onclick=()=>copyIt(shareLink(SHARE.id),'Link copied. Send it to a friend.');$('fcopy2').onclick=()=>copyIt(code(SHARE.id),'Code copied. Friends add it under Friends.');$('fmine').onclick=()=>{syClash=false;sync(true)};
+$('fcopy').onclick=()=>{const making=/moving preview/.test(syMsg);syWaits=making;copyIt(shareLink(SHARE.id),making?'Link copied. For Discord, wait until the moving preview is done, then copy it again.':'Link copied. Send it to a friend.')};$('fcopy2').onclick=()=>copyIt(code(SHARE.id),'Code copied. Friends add it under Friends.');$('fmine').onclick=()=>{syClash=false;sync(true)};
 let stT=0;$('fstop').onclick=async()=>{const b=$('fstop');if(!stT){b.textContent='Stop for everyone?';stT=setTimeout(()=>{stT=0;b.textContent='Stop sharing'},4000);return}clearTimeout(stT);stT=0;b.disabled=true;b.textContent='Stopping';frErr('fserr');clearTimeout(syT);
   try{try{await service('DELETE','/api/binders/'+SHARE.id,null,SHARE.key)}catch(e){if(e.status!==404)throw e}await db.doc('share/main').delete();SHARE=null;syMsg='';syClash=false;toast('Your binder is not shared any more.')}catch(e){frErr('fserr','Sharing was not stopped. '+e.message)}b.disabled=false;b.textContent='Stop sharing';paintShare2()};
 
@@ -1099,7 +1108,7 @@ $('vback').onclick=()=>{history.pushState(null,'',location.pathname);route()};
 $('vsave').onclick=async()=>{const v=VIEW;try{await befriend(v.id,{title:cfg.title,name:v.name,fabric:cfg.fabric},cards.map(c=>c.id));toast('Saved. Find it under Friends any time.')}catch(e){toast(e.message)}};
 addEventListener('hashchange',route);addEventListener('popstate',route);
 setInterval(()=>{if(!document.hidden&&VIEW?.n)fetchView()},6e4);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(VIEW?.n)fetchView();soon(500);lookAll()});
-function startShares(){db.doc('share/main').onSnapshot(s=>{SHARE=s.exists?{...okShare(s.data()),sig:s.data().sig||''}:null;if(SHARE&&!SHARE.id)SHARE=null;soon();paintShare2();edBtns()},()=>{});
+function startShares(){db.doc('share/main').onSnapshot(s=>{SHARE=s.exists?{...okShare(s.data()),sig:s.data().sig||'',mv:s.data().mv||''}:null;if(SHARE&&!SHARE.id)SHARE=null;soon();paintShare2();edBtns()},()=>{});
   db.collection('friends').onSnapshot(s=>{FR=s.docs.map(d=>okFriend({...d.data(),id:d.id})).filter(Boolean).sort((a,b)=>a.added-b.added);paintFriends();edBtns();lookAll()},()=>{})}
 async function restoreShares(d){const s=okShare(d.share);if(s&&!SHARE){await db.doc('share/main').set(s);SHARE=s;syClash=false}for(const x of Array.isArray(d.friends)?d.friends:[]){const f=okFriend(x);if(f&&!FR.some(q=>q.id===f.id))await db.doc('friends/'+f.id).set(f)}soon()}
 

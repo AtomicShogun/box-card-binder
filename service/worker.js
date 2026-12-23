@@ -90,13 +90,13 @@ export class SharedBinder extends DurableObject {
     if (!await this.env.REGISTRY.getByName('all').grow(this.get('id'), size)) return { no: 507, why: FULL };
     this.sql.exec('INSERT OR IGNORE INTO files VALUES(?,?,?,?)', name, type, data.byteLength, data); this.ctx.storage.kv.put('day', { day, sent }); return { ok: true };
   }
-  async publish(key, base, binder, need) {
+  async publish(key, base, binder, need, same) { // same: only the moving picture was added, so it stays the same version
     const no = this.refuse(key); if (no) return no; const n = this.get('n');
     if (base !== n) return { no: 409, why: 'This binder was updated from another device.', n };
     const sizes = new Map(this.sql.exec('SELECT name, size FROM files').toArray().map(f => [f.name, f.size])), missing = need.filter(f => !sizes.has(f));
     if (missing.length) return { no: 422, why: 'Some photos are missing.', missing };
     const size = need.reduce((a, f) => a + sizes.get(f), 0); if (size > BINDER) return { no: 413, why: 'This binder has too many photos to share. Turn off build photos under Friends, or remove some.' };
-    const keep = new Set(need), at = Date.now(), v = n + 1;
+    const keep = new Set(need), still = same === true && n > 0, at = still ? this.get('at') : Date.now(), v = still ? n : n + 1;
     this.ctx.storage.transactionSync(() => { this.sql.exec('INSERT OR REPLACE INTO list VALUES(1,?)', JSON.stringify(binder)); this.ctx.storage.kv.put('n', v); this.ctx.storage.kv.put('at', at); for (const f of sizes.keys()) if (!keep.has(f)) this.sql.exec('DELETE FROM files WHERE name=?', f); });
     await this.env.REGISTRY.getByName('all').note(this.get('id'), { size, at, title: binder.title, name: binder.name, cards: binder.cards.length }); return { ok: true, n: v, at };
   }
@@ -144,7 +144,7 @@ async function binders(request, env, url, p, get) { // everything under /api/bin
       if (url.searchParams.has('brief')) return json({ n: v.n, at: v.at, title: v.binder.title, name: v.binder.name, fabric: v.binder.fabric, ids: v.binder.cards.map(c => c.id) }); return json({ n: v.n, at: v.at, ...v.binder });
     }
     if (request.method === 'PUT' && m[3]) { const k = await key(); if (!FILE.test(m[3])) throw new Refuse(400, 'That is not a picture.'); const u = await body(request, m[3].startsWith('mv-') ? MOTION : PHOTO), type = kind(u); if (!type || u.length < 100) throw new Refuse(415, 'Only JPEG, PNG and WebP pictures can be shared.'); told(await b.putFile(k, m[3], type, u.buffer)); return json({ ok: true }); }
-    if (request.method === 'PUT' && !m[2]) { const k = await key(); let d; try { d = JSON.parse(new TextDecoder().decode(await body(request, LIST))); } catch (e) { throw e instanceof Refuse ? e : new Refuse(400, 'That is not a binder.'); } const { binder, files } = tidy(d.binder), a = told(await b.publish(k, d.base, binder, [...files])); return json({ n: a.n, at: a.at }); }
+    if (request.method === 'PUT' && !m[2]) { const k = await key(); let d; try { d = JSON.parse(new TextDecoder().decode(await body(request, LIST))); } catch (e) { throw e instanceof Refuse ? e : new Refuse(400, 'That is not a binder.'); } const { binder, files } = tidy(d.binder), a = told(await b.publish(k, d.base, binder, [...files], d.same)); return json({ n: a.n, at: a.at }); }
     if (request.method === 'DELETE' && !m[2]) { told(await b.stop(await key())); return json({ ok: true }); }
   }
   if (get && (m = /^\/b\/([a-z0-9]+)\/?$/.exec(p)) && ID.test(m[1])) {
