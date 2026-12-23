@@ -156,7 +156,8 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 .shade{background:#000;opacity:0}
 .glare{background:radial-gradient(circle at var(--gx,50%) var(--gy,20%),#fff 0,#ffffff59 22%,#fff0 52%)}
 .holo{background:repeating-linear-gradient(115deg,#ff5f8f 0 6%,#ffe66b 12%,#6bffb0 18%,#5cc8ff 24%,#b98cff 30%,#ff5f8f 36%) var(--gx) var(--gy)/300% 300%;mix-blend-mode:color-dodge}
-.kb{position:absolute;inset:0;padding:9%;color:#2b2822;display:flex;flex-direction:column;gap:.5em;font:500 14px/1.35 "Public Sans",sans-serif;overflow:hidden}
+/* laid out at one size and scaled with the card, so it never wraps differently */
+.kb{position:absolute;left:0;top:0;width:var(--kw);height:var(--kh);transform:scale(var(--ks));transform-origin:0 0;padding:calc(var(--kw)*.09);color:#2b2822;display:flex;flex-direction:column;gap:.5em;font:500 14px/1.35 "Public Sans",sans-serif;overflow:hidden}
 .kb h3{font-size:24px}.kb .slogo{align-self:stretch;height:24%;margin:0 0 .3em}.kb .slogo img{position:static;display:block;width:100%;height:100%;object-fit:contain}.slogo img.pale{filter:drop-shadow(0 0 .7px #000) drop-shadow(0 0 .7px #000) drop-shadow(0 1px 1.5px #0009)}#ilogo{margin:14px 0 2px}#ilogo[hidden]{display:none}#ilogo:not([hidden]){display:inline-block;padding:10px 14px;background:#6b717b;border-radius:8px}#ilogo img{display:block;max-width:182px;max-height:56px;object-fit:contain}
 .kb p{margin:0;border-top:1px solid #2b282255;padding-top:.5em}
 #tools{position:absolute;left:0;right:0;bottom:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 10px;cursor:default}
@@ -165,10 +166,10 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 #ins .top{display:flex;gap:8px;justify-content:flex-end}
 #ins h2{font-size:32px}#ins aside p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
 .meta{color:#c9ced6}
-.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;border-radius:8px}
+#ipost[hidden]{display:none}.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;border-radius:8px}
 .gal button{flex:0 0 100%;scroll-snap-align:start;padding:0;aspect-ratio:4/3;background:#121316;overflow:hidden}
 .gal img{width:100%;height:100%;object-fit:contain;display:block}
-.gnav{display:flex;align-items:center;justify-content:space-between}
+.gnav{margin-top:12px;display:flex;align-items:center;justify-content:space-between}
 .none{background:#121316;border-radius:8px;padding:22px 18px;display:grid;gap:12px;justify-items:start}
 #istrip{display:none}@media(pointer:coarse){#view:focus-visible{outline:none}}
 /* On a phone the whole window scrolls. The card stays pinned at the top and takes whatever height is left above the details (see brk) */
@@ -176,7 +177,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 #ins h2{font-size:26px}#tools button{padding:0 11px;font-size:15px}#card{top:44%}
 #view{position:sticky;top:env(safe-area-inset-top,0px);margin:env(safe-area-inset-top,0px) 0 calc(-1*var(--vh,0px));height:var(--vh,0px)}
 #ins aside{position:relative;z-index:1;margin-top:var(--sp,0px);min-height:calc(var(--ih,100%) - max(0px,var(--st) - 8px));overflow:hidden;overflow:clip;border-radius:16px 16px 0 0}
-#ins aside::before{content:"";position:absolute;z-index:3;left:50%;top:6px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:#ffffff52}
+#ins aside::before{content:"";position:absolute;z-index:3;left:50%;top:6px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:#ffffff52;opacity:calc(1 - var(--fl,0))}
 #ins .top{position:sticky;top:calc(var(--st) - 8px);z-index:2;margin:-16px -20px 0;padding:16px 20px 8px;background:var(--panel)}
 @supports(overflow:clip){#ins .top::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:calc(var(--st) + 12px);background:var(--panel)}}
 #ins .top button,#ins aside>:not(.top){opacity:calc(1 - var(--nm,0))}#ins .top #istrip{display:block;position:absolute;inset:14px 20px 6px;background:none;padding:0;font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:var(--nm,0)}}
@@ -213,6 +214,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <aside>
 <div class="top"><button id="ishare" style="margin-right:auto">Share card</button><button id="iedit" class="ed">Edit</button><button id="iclose">Close</button><button id="istrip" aria-label="Show the details"></button></div>
 <div><h2 id="iname"></h2><p class="meta" id="imeta"></p><div id="ilogo" hidden></div></div>
+<div id="ipost" class="gal" hidden></div>
 <div id="ibuild"></div>
 <div id="iman"></div>
 <p id="inotes"></p>
@@ -584,7 +586,7 @@ const logoPic=t=>new Promise(r=>{if(!t||!logoOf(t))return r(null);withLogo(t,r);
 
 /* ---------- 3D inspector ---------- */
 let cur=null,S,aim,vel,raf=0,moving=false,CW=0,CH=0;const home=()=>({x:0,y:0,s:1,p:0,w:0});
-function sizeCard(){const v=$('view'),W=v.clientWidth,h=v.clientHeight,ph=slim.matches,H=ph?Math.max(24,h-70*clamp((h-110)/150,.2,1)):h-70,r=cur.land?88/63:63/88;CW=Math.min(W*(ph?.74+.12*clamp((h-430)/200,0,1):.74),H*.86*r);CH=CW/r;$('card').style.cssText=`--cr:${curve(cur,!cur.land)};width:${CW}px;height:${CH}px;margin:${-CH/2}px 0 0 ${-CW/2}px`}
+function sizeCard(){const v=$('view'),W=v.clientWidth,h=v.clientHeight,ph=slim.matches,H=ph?Math.max(24,h-70*clamp((h-110)/150,.2,1)):h-70,r=cur.land?88/63:63/88;CW=Math.min(W*(ph?.74+.12*clamp((h-430)/200,0,1):.74),H*.86*r);CH=CW/r;const kw=cur.land?224*r:224;$('card').style.cssText=`--kw:${kw}px;--kh:${kw/r}px;--ks:${CW/kw};--cr:${curve(cur,!cur.land)};width:${CW}px;height:${CH}px;margin:${-CH/2}px 0 0 ${-CW/2}px`}
 function buildCard(){const c=$('card');c.replaceChildren();c.className=cur.land?'ls':'';const T=7;
   for(let i=0;i<7;i++){const d=el('div',{className:'ply'});d.style.transform=`translateZ(${-T/2+.4+i*(T-.8)/6}px)`;c.append(d)}
   const lay=f=>{if(cur.finish==='holo')f.append(el('u',{className:'holo'}));f.append(el('u',{className:'glare'}),el('u',{className:'shade'}));return f};
@@ -598,20 +600,21 @@ function draw(){const r=Math.PI/180,sy=Math.sin(S.w*r),sp=Math.sin(S.p*r),fx=Mat
   for(const e of c.querySelectorAll('.glare'))e.style.opacity=clamp(gl,0,.75);for(const e of c.querySelectorAll('.shade'))e.style.opacity=(1-fx)*.5;for(const e of c.querySelectorAll('.holo'))e.style.opacity=.16+(1-fx)*.35}
 // An open card keeps turning slowly by itself: 12 seconds a turn, slowest as the front comes round. Touching the card or its buttons, or scrolling the
 // details, stops it; after REST ms left alone it starts again. twirl.w is the angle it leads the card to, twirl.f how much of full speed it has.
-let twirl=null,twT=0,twK=0;const REST=4000,LINGER=.65,TURN=360/12/Math.sqrt(1-LINGER**2);
-const halt=hard=>{if(!twirl)return;twirl.at=performance.now();twirl.on=false;if(hard){twirl.f=0;twirl.w=null}};
+let pace=.15,twirl=null,twT=0,twK=0;const REST=4000,LINGER=.65,TURN=360/12/Math.sqrt(1-LINGER**2);
+const halt=hard=>{if(hard)pace=.15;if(!twirl)return;twirl.at=performance.now();twirl.on=false;if(hard){twirl.f=0;twirl.w=null}};
 const seen=()=>!document.hidden&&$('view').clientHeight>=30&&![...document.querySelectorAll('dialog[open]')].some(d=>d!==$('ins'));
-function twist(){const now=performance.now(),dt=Math.min(.05,(now-twK)/1000),q=twirl;twK=now;clearTimeout(twT);if(!q)return false;
+function twist(now,dt){const q=twirl;clearTimeout(twT);if(!q)return false;
   if(!seen()){twT=setTimeout(kick,400);return false}
   if(P.size||aim&&'w'in aim||Math.hypot(vel.w,vel.p)>.04)q.at=now;
   if(!q.on&&now-q.at>REST&&S.s<1.5){q.on=true;q.w=S.w;q.level=true} // zoomed in close it stays put, so small print can be read
   q.f+=((q.on?1:0)-q.f)*(1-Math.exp(-dt/(q.on?.7:.25)));
-  if(q.w!=null&&(q.on||q.f>.01||Math.abs(q.w-S.w)>.1)){q.w+=TURN*(1-LINGER*Math.cos(q.w*Math.PI/180))*q.f*dt;S.w+=(q.w-S.w)*(1-Math.exp(-9.75*dt));if(q.on&&q.level&&!aim)S.p+=(6-S.p)*(1-Math.exp(-1.2*dt));return true}
+  if(q.w!=null&&(q.on||q.f>.01||Math.abs(q.w-S.w)>.1)){q.w+=TURN*(1-LINGER*Math.cos(q.w*Math.PI/180))*q.f*dt;S.w+=(q.w-S.w)*(1-(1-pace)**(60*dt));if(q.on&&q.level&&!aim)S.p+=(6-S.p)*(1-Math.exp(-1.2*dt));return true}
   twT=setTimeout(kick,200);return false}
-function tick(){raf=0;if(!cur)return;let go=false;
-  if(aim){for(const q in aim){const d=aim[q]-S[q];S[q]+=d*(still?1:.15);if(Math.abs(d)>(q==='s'?.002:.1))go=true}if(!go){Object.assign(S,aim);aim=null}}
+function tick(){raf=0;if(!cur)return;let go=false;const now=performance.now(),gone=now-twK,dt=gone>150?1/60:gone/1000,k60=1-(1-pace)**(60*dt);twK=now; // by the clock, so it looks the same on slow and fast screens
+
+  if(aim){for(const q in aim){const d=aim[q]-S[q];S[q]+=d*(still?1:k60);if(Math.abs(d)>(q==='s'?.002:.1))go=true}if(!go){Object.assign(S,aim);aim=null;pace=.15}}
   else if(!P.size){S.w+=vel.w;S.p=clamp(S.p+vel.p,-85,85);vel.w*=.95;vel.p*=.95;go=!still&&Math.hypot(vel.w,vel.p)>.04}
-  if(twist())go=true;draw();if(go)kick()}
+  if(twist(now,dt))go=true;draw();if(go)kick()}
 const kick=()=>{raf=raf||requestAnimationFrame(tick)};
 const front=()=>Math.round(S.w/360)*360;
 const day=d=>{const[y,m,x]=String(d).split('-').map(Number);return y&&m&&x?new Date(y,m-1,x).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):''};
@@ -633,10 +636,13 @@ new ResizeObserver(()=>brkFit()).observe($('ins'));
 $('istrip').onclick=()=>{if(bk0)$('ins').scrollTo({top:bk0.sp-bk0.safe-.54*(bk0.H-bk0.safe),behavior:still?'auto':'smooth'})};
 function inspect(c,from){openAt=performance.now();cur=c;moving=false;modeUI();const d=$('ins'),fresh=!d.open;if(fresh)d.showModal();$('view').focus({preventScroll:true});
   details();brkFit(fresh);buildCard();sizeCard();S=home();vel={w:0,p:0};
-  if(from&&!still){const r=from.getBoundingClientRect(),v=$('view').getBoundingClientRect();S.x=r.x+r.width/2-(v.x+v.width/2);S.y=r.y+r.height/2-(v.y+v.height*.46);S.s=clamp(r.height/CH,.1,.6);S.w=-150;S.p=15;aim={x:0,y:0,s:1,p:6}}
+  if(from&&!still){const r=from.getBoundingClientRect(),v=$('view').getBoundingClientRect();S.x=r.x+r.width/2-(v.x+v.width/2);S.y=r.y+r.height/2-(v.y+v.height*.46);S.s=clamp(r.height/CH,.1,.6);S.w=-150;S.p=15;aim={x:0,y:0,s:1,p:6};pace=.095}
   twirl=still?null:{w:from?-14:0,f:1,on:true,at:0};twK=performance.now();
   draw();kick()}
-function details(){const c=cur;$('iname').textContent=$('istrip').textContent=c.name;const facts=s=>$('imeta').textContent=[meta(c),s,c.done&&'Finished '+day(c.done)].filter(Boolean).join(', ');facts(c.series);$('ilogo').hidden=true;$('ilogo').replaceChildren();withLogo(c.series,i=>{if(cur!==c)return;$('ilogo').replaceChildren(i);$('ilogo').hidden=false;if(i.className!=='poster')facts('')});$('inotes').textContent=c.notes||'';
+// a series with a poster instead of a logo gets a box like the build photos. The small copy shows until the sharp one is there
+function poster(c,i){const b=el('button',{'aria-label':`Open the ${c.series} poster`,onclick:()=>light([{url:i.src,alt:i.alt}],0,c.series)},i),u=logoOf(c.series).replace('?','/poster?'),g=el('img',{alt:i.alt,draggable:false,crossOrigin:'anonymous'});
+  $('ipost').replaceChildren(b);$('ipost').hidden=false;g.onload=()=>{if(g.naturalWidth>i.naturalWidth){i.replaceWith(g);i=g}};g.src=u}
+function details(){const c=cur;$('iname').textContent=$('istrip').textContent=c.name;const facts=s=>$('imeta').textContent=[meta(c),s,c.done&&'Finished '+day(c.done)].filter(Boolean).join(', ');facts(c.series);$('ilogo').hidden=$('ipost').hidden=true;$('ilogo').replaceChildren();$('ipost').replaceChildren();withLogo(c.series,i=>{if(cur!==c)return;if(i.className==='poster')return poster(c,i);$('ilogo').replaceChildren(i);$('ilogo').hidden=false;if(i.className!=='poster')facts('')});$('inotes').textContent=c.notes||'';
   $('iedit').hidden=!assets||!!c.sample;$('ishare').hidden=!!VIEW;$('ishare').onclick=()=>shareCard(c);const can=assets&&!c.sample,B=$('ibuild'),M=$('iman');B.replaceChildren();M.replaceChildren();
   const ph=c.photos||[];
   if(ph.length){const gal=el('div',{className:'gal'},...ph.map((p,i)=>el('button',{onclick:()=>light(ph,i),'aria-label':`Open build photo ${i+1}`},el('img',{src:src(p),alt:`Finished build, photo ${i+1}`}))));B.append(gal);
@@ -679,7 +685,7 @@ const ro2=new ResizeObserver(()=>{if(cur){sizeCard();draw()}});ro2.observe($('vi
 
 /* photo viewer */
 let lbi=0;const lbto=(i,b)=>{const n=$('lbs').children.length;lbi=clamp(i,0,n-1);$('lbs').scrollTo({left:lbi*$('lbs').clientWidth,behavior:b||still?'auto':'smooth'})};
-function light(ph,i){$('lbs').replaceChildren(...ph.map((p,j)=>el('img',{src:src(p),alt:`Finished build, photo ${j+1}`})));$('lb').showModal();lbto(i,true)}
+function light(ph,i,t){$('lbh').textContent=t||'Build photos';$('lp').hidden=$('ln').hidden=!!t;$('lbs').replaceChildren(...ph.map((p,j)=>el('img',{src:p.url||src(p),alt:p.alt||`Finished build, photo ${j+1}`})));$('lb').showModal();lbto(i,true)}
 $('lbs').onscroll=()=>{lbi=Math.round($('lbs').scrollLeft/$('lbs').clientWidth)};$('lp').onclick=()=>lbto(lbi-1);$('ln').onclick=()=>lbto(lbi+1);$('lc').onclick=()=>$('lb').close();
 $('lb').addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();lbto(lbi+1)}if(e.key==='ArrowLeft'){e.preventDefault();lbto(lbi-1)}});
 

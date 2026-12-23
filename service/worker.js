@@ -321,6 +321,16 @@ async function logo(env, id) {
   return f ? give(data) : none(86400);
 }
 
+// the same poster, larger, for its own box and the full screen view. Only for series shown with a poster
+async function bigPoster(env, id) {
+  const first = await logo(env, id); if (!first.ok) return first; const { metadata: m } = await env.CARDS.getWithMetadata('l:' + id, 'arrayBuffer'); if (!m?.poster) return new Response(null, { status: 404, headers: { 'cache-control': 'public, max-age=3600', ...guard, 'access-control-allow-origin': '*' } });
+  const h = new Headers(first.headers), give = data => { h.set('content-type', kind(new Uint8Array(data)) || 'image/jpeg'); return new Response(data, { headers: h }); }, had = await env.CARDS.getWithMetadata('lp:' + id, 'arrayBuffer'); if (had.value && had.metadata?.path === m.path) return give(had.value);
+  let data = null; try { const r = await fetch('https://image.tmdb.org/t/p/w780' + m.path); data = r.ok ? await r.arrayBuffer() : null; if (!data || data.byteLength > MB || !kind(new Uint8Array(data))) throw new Error('poster ' + r.status); }
+  catch (e) { console.error(JSON.stringify({ message: 'large poster failed', series: id, error: String(e.message) })); h.set('cache-control', 'public, max-age=60'); return new Response(first.body, { headers: h }); } // the small one will do for now
+  try { await env.CARDS.put('lp:' + id, data, { expirationTtl: 30 * 86400, metadata: { path: m.path } }); } catch { /* out of saves for today */ }
+  return give(data);
+}
+
 async function admin(request, env) {
   if (!env.ADMIN_PASSWORD || env.ADMIN_PASSWORD.length < 10) throw new Refuse(403, 'Set an ADMIN_PASSWORD of at least 10 characters in Cloudflare first.');
   if (env.BURST && !(await env.BURST.limit({ key: 'admin' + request.headers.get('cf-connecting-ip') })).success) throw new Refuse(429, 'Too many tries. Wait a minute.');
@@ -357,6 +367,7 @@ async function route(request, env) {
   if (get && p === '/') return Response.redirect(env.APP_URL, 302);
   if (get && p === '/admin') return new Response(ADMIN, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...guard, 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" } });
   if (get && (m = /^\/logo\/([a-z0-9]{1,20})$/.exec(p))) return logo(env, m[1]);
+  if (get && (m = /^\/logo\/([a-z0-9]{1,20})\/poster$/.exec(p))) return bigPoster(env, m[1]);
   if (get && p === '/reviews.json') { const list = await env.REGISTRY.getByName('all').kits(); return new Response(list || '{"wait":true}', { headers: { 'content-type': 'application/json', 'cache-control': list ? 'public, max-age=43200' : 'no-store', ...guard, 'access-control-allow-origin': '*' } }); }
   if (get && p === '/admin.js') return new Response(ADMINJS, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-store', ...guard } });
   if (get && p === '/api/admin/cards') { await admin(request, env); const l = await env.CARDS.list({ prefix: 'm:', limit: 100, cursor: url.searchParams.get('cursor') || undefined }); return json({ cards: l.keys.map(k => ({ id: k.name.slice(2), ...k.metadata })), cursor: l.list_complete ? '' : l.cursor }); }
