@@ -596,30 +596,45 @@ function draw(){const r=Math.PI/180,sy=Math.sin(S.w*r),sp=Math.sin(S.p*r),fx=Mat
   c.style.setProperty('--gx',50-sy*130+'%');c.style.setProperty('--gy',12+sp*130+'%');
   const gl=(cur.finish==='matte'?.1:.34)*(.35+(1-fx)*1.5);
   for(const e of c.querySelectorAll('.glare'))e.style.opacity=clamp(gl,0,.75);for(const e of c.querySelectorAll('.shade'))e.style.opacity=(1-fx)*.5;for(const e of c.querySelectorAll('.holo'))e.style.opacity=.16+(1-fx)*.35}
+// An open card keeps turning slowly by itself: 12 seconds a turn, slowest as the front comes round. Touching the card or its buttons, or scrolling the
+// details, stops it; after REST ms left alone it starts again. twirl.w is the angle it leads the card to, twirl.f how much of full speed it has.
+let twirl=null,twT=0,twK=0;const REST=4000,LINGER=.65,TURN=360/12/Math.sqrt(1-LINGER**2);
+const halt=hard=>{if(!twirl)return;twirl.at=performance.now();twirl.on=false;if(hard){twirl.f=0;twirl.w=null}};
+const seen=()=>!document.hidden&&$('view').clientHeight>=30&&![...document.querySelectorAll('dialog[open]')].some(d=>d!==$('ins'));
+function twist(){const now=performance.now(),dt=Math.min(.05,(now-twK)/1000),q=twirl;twK=now;clearTimeout(twT);if(!q)return false;
+  if(!seen()){twT=setTimeout(kick,400);return false}
+  if(P.size||aim&&'w'in aim||Math.hypot(vel.w,vel.p)>.04)q.at=now;
+  if(!q.on&&now-q.at>REST&&S.s<1.5){q.on=true;q.w=S.w;q.level=true} // zoomed in close it stays put, so small print can be read
+  q.f+=((q.on?1:0)-q.f)*(1-Math.exp(-dt/(q.on?.7:.25)));
+  if(q.w!=null&&(q.on||q.f>.01||Math.abs(q.w-S.w)>.1)){q.w+=TURN*(1-LINGER*Math.cos(q.w*Math.PI/180))*q.f*dt;S.w+=(q.w-S.w)*(1-Math.exp(-9.75*dt));if(q.on&&q.level&&!aim)S.p+=(6-S.p)*(1-Math.exp(-1.2*dt));return true}
+  twT=setTimeout(kick,200);return false}
 function tick(){raf=0;if(!cur)return;let go=false;
   if(aim){for(const q in aim){const d=aim[q]-S[q];S[q]+=d*(still?1:.15);if(Math.abs(d)>(q==='s'?.002:.1))go=true}if(!go){Object.assign(S,aim);aim=null}}
   else if(!P.size){S.w+=vel.w;S.p=clamp(S.p+vel.p,-85,85);vel.w*=.95;vel.p*=.95;go=!still&&Math.hypot(vel.w,vel.p)>.04}
-  draw();if(go)kick()}
+  if(twist())go=true;draw();if(go)kick()}
 const kick=()=>{raf=raf||requestAnimationFrame(tick)};
 const front=()=>Math.round(S.w/360)*360;
 const day=d=>{const[y,m,x]=String(d).split('-').map(Number);return y&&m&&x?new Date(y,m-1,x).toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'}):''};
 const meta=c=>[c.grade,c.scale].filter(Boolean).join(' ');
 // The break between card and details, on a phone. Scrolling the details carries it along: at the very top of the scroll the card has the screen
 // and only a strip with its name is left, further down the details cover everything and simply scroll on. The phone's own scrolling does the coasting.
-const slim=matchMedia('(max-width:680px)');let bk0=null; // measured sizes, null when card and details sit side by side
+const slim=matchMedia('(max-width:680px)');let bkAt=-9,bk0=null; // measured sizes, null when card and details sit side by side
 function brk(){const d=$('ins'),v=$('view');if(!bk0||!d.open)return;const top=bk0.sp-d.scrollTop,h=Math.max(0,top-bk0.safe),nm=clamp((bk0.strip+100-(bk0.H-top))/80,0,1),tl=clamp((h-190)/50,0,1);
-  d.style.setProperty('--vh',h+'px');d.style.setProperty('--nm',nm);d.style.setProperty('--fl',clamp((100-h)/70,0,1));$('card').style.visibility=h<30?'hidden':'';v.style.opacity=clamp((h-30)/70,0,1);$('tools').style.opacity=tl;$('tools').inert=tl<.5;
+  d.style.setProperty('--vh',h+'px');d.style.setProperty('--nm',nm);d.style.setProperty('--fl',clamp((100-h)/70,0,1));v.style.opacity=clamp((h-30)/70,0,1);$('tools').style.opacity=tl;$('tools').inert=tl<.5;
   for(const b of d.querySelectorAll('.top button'))b.inert=b.id==='istrip'?nm<.5:nm>=.5}
 function brkFit(open){const d=$('ins'),v=$('view');if(!d.open)return;const old=bk0,was=old?(old.sp-d.scrollTop-old.safe)/(old.H-old.safe):.54;
-  if(!slim.matches){bk0=null;for(const n of['--vh','--nm','--fl','--sp','--ih'])d.style.removeProperty(n);$('card').style.visibility=v.style.opacity=$('tools').style.opacity='';for(const b of[$('tools'),...d.querySelectorAll('.top button')])b.inert=false;d.scrollTop=0;return}
+  if(!slim.matches){bk0=null;for(const n of['--vh','--nm','--fl','--sp','--ih'])d.style.removeProperty(n);v.style.opacity=$('tools').style.opacity='';for(const b of[$('tools'),...d.querySelectorAll('.top button')])b.inert=false;d.scrollTop=0;return}
   const H=d.clientHeight,safe=parseFloat(getComputedStyle(v).top)||0,strip=66+(parseFloat(getComputedStyle(d.querySelector('aside')).paddingBottom)||28)-28,sp=H-strip;if(old&&!open&&old.H===H&&old.safe===safe&&old.strip===strip)return;
   bk0={H,safe,strip,sp};d.style.setProperty('--sp',sp-safe+'px');d.style.setProperty('--ih',H+'px');
-  d.scrollTop=open||!old||was>0?sp-safe-(open||!old?.54:was)*(H-safe):d.scrollTop+sp-old.sp;brk()}
-$('ins').addEventListener('scroll',brk,{passive:true});new ResizeObserver(()=>brkFit()).observe($('ins'));
+  d.scrollTop=open||!old||was>0?sp-safe-(open||!old?.54:was)*(H-safe):d.scrollTop+sp-old.sp;bkAt=d.scrollTop;brk()}
+$('ins').addEventListener('scroll',brk,{passive:true});
+$('ins').addEventListener('scroll',e=>{if(e.target===$('ins')&&Math.abs(e.target.scrollTop-bkAt)<1.5)return;bkAt=-9;halt()},{passive:true,capture:true}); // not for the app's own positioning
+new ResizeObserver(()=>brkFit()).observe($('ins'));
 $('istrip').onclick=()=>{if(bk0)$('ins').scrollTo({top:bk0.sp-bk0.safe-.54*(bk0.H-bk0.safe),behavior:still?'auto':'smooth'})};
 function inspect(c,from){openAt=performance.now();cur=c;moving=false;modeUI();const d=$('ins'),fresh=!d.open;if(fresh)d.showModal();$('view').focus({preventScroll:true});
   details();brkFit(fresh);buildCard();sizeCard();S=home();vel={w:0,p:0};
-  if(from&&!still){const r=from.getBoundingClientRect(),v=$('view').getBoundingClientRect();S.x=r.x+r.width/2-(v.x+v.width/2);S.y=r.y+r.height/2-(v.y+v.height*.46);S.s=clamp(r.height/CH,.1,.6);S.w=-150;S.p=15;aim={...home(),w:-14,p:6}}
+  if(from&&!still){const r=from.getBoundingClientRect(),v=$('view').getBoundingClientRect();S.x=r.x+r.width/2-(v.x+v.width/2);S.y=r.y+r.height/2-(v.y+v.height*.46);S.s=clamp(r.height/CH,.1,.6);S.w=-150;S.p=15;aim={x:0,y:0,s:1,p:6}}
+  twirl=still?null:{w:from?-14:0,f:1,on:true,at:0};twK=performance.now();
   draw();kick()}
 function details(){const c=cur;$('iname').textContent=$('istrip').textContent=c.name;const facts=s=>$('imeta').textContent=[meta(c),s,c.done&&'Finished '+day(c.done)].filter(Boolean).join(', ');facts(c.series);$('ilogo').hidden=true;$('ilogo').replaceChildren();withLogo(c.series,i=>{if(cur!==c)return;$('ilogo').replaceChildren(i);$('ilogo').hidden=false;if(i.className!=='poster')facts('')});$('inotes').textContent=c.notes||'';
   $('iedit').hidden=!assets||!!c.sample;$('ishare').hidden=!!VIEW;$('ishare').onclick=()=>shareCard(c);const can=assets&&!c.sample,B=$('ibuild'),M=$('iman');B.replaceChildren();M.replaceChildren();
@@ -647,17 +662,19 @@ let last=0;const up=e=>{if(!P.delete(e.pointerId))return;if(performance.now()-la
 for(const t of['pointerup','pointercancel'])$('view').addEventListener(t,up);
 $('view').addEventListener('contextmenu',e=>e.preventDefault());
 $('view').addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),true)},{passive:false});
-// a tap on the empty space around the card goes back to the binder. Not after a drag, a pinch, a tap that only stops a spin, or right after opening.
+// a tap on the empty space around the card goes back to the binder. A card seen edge-on counts as wide as from the front. Not after a drag, a pinch, a tap that only stops a spin, or right after opening.
 let tapAt=null,openAt=0;
+for(const t of['pointerdown','keydown','wheel'])$('view').addEventListener(t,e=>{if(t!=='keydown'||!/^(Tab|Shift|Escape|Control|Alt|Meta)$/.test(e.key)){halt(true);kick()}},{capture:true,passive:true});
+$('tools').addEventListener('click',()=>halt(true),true);
 $('view').addEventListener('pointerdown',e=>{tapAt=e.target.closest('#tools')||e.button||P.size>0?null:{x:e.clientX,y:e.clientY,far:false,spun:Math.hypot(vel.w,vel.p)>.6}},true);
 $('view').addEventListener('pointermove',e=>{if(tapAt&&Math.hypot(e.clientX-tapAt.x,e.clientY-tapAt.y)>8)tapAt.far=true},true);
-$('view').addEventListener('click',e=>{const t=tapAt;tapAt=null;if(!t||t.far||t.spun||performance.now()-openAt<450||e.target.closest('#tools'))return;const r=$('card').getBoundingClientRect(),pad=16;if(t.x<r.left-pad||t.x>r.right+pad||t.y<r.top-pad||t.y>r.bottom+pad)$('ins').close()});
+$('view').addEventListener('click',e=>{const t=tapAt;tapAt=null;if(!t||t.far||t.spun||performance.now()-openAt<450||e.target.closest('#tools'))return;const r=$('card').getBoundingClientRect(),pad=16,mx=r.x+r.width/2,my=r.y+r.height/2,hw=Math.max(r.width,CW*S.s)/2+pad,hh=Math.max(r.height,CH*S.s)/2+pad;if(Math.abs(t.x-mx)>hw||Math.abs(t.y-my)>hh)$('ins').close()});
 $('view').addEventListener('dblclick',e=>{if(!e.target.closest('#tools')&&cur)reset()});
 const zoom=(f,now)=>{const s=clamp((aim?.s??S.s)*f,.3,5);if(now){S.s=s;if(aim)aim.s=s}else aim={...S,...aim,s};kick()};
 const reset=()=>{vel={w:0,p:0};aim={...home(),w:front()};kick()},flip=()=>{vel={w:0,p:0};aim={...S,...aim,w:(Math.round((aim?.w??S.w)/180)+1)*180,p:0};kick()};
 $('zin').onclick=()=>zoom(1.35);$('zout').onclick=()=>zoom(1/1.35);$('reset').onclick=reset;$('flip').onclick=flip;$('mode').onclick=()=>{moving=!moving;modeUI()};
 $('view').addEventListener('keydown',e=>{const m={ArrowLeft:['w',-20],ArrowRight:['w',20],ArrowUp:['p',20],ArrowDown:['p',-20]}[e.key];if(m){e.preventDefault();const b={...S,...aim};b[m[0]]+=m[1];b.p=clamp(b.p,-85,85);aim=b;kick()}else if(e.key==='f')flip();else if(e.key==='r')reset();else if(e.key==='+'||e.key==='=')zoom(1.35);else if(e.key==='-')zoom(1/1.35)});
-$('iclose').onclick=()=>$('ins').close();$('ins').addEventListener('close',e=>{if(e.target===$('ins')){cur=null;P.clear()}});$('iedit').onclick=()=>edit(cur);
+$('iclose').onclick=()=>$('ins').close();$('ins').addEventListener('close',e=>{if(e.target===$('ins')){cur=twirl=null;clearTimeout(twT);P.clear()}});$('iedit').onclick=()=>edit(cur);
 const ro2=new ResizeObserver(()=>{if(cur){sizeCard();draw()}});ro2.observe($('view'));
 
 /* photo viewer */
