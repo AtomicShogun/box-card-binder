@@ -220,10 +220,8 @@ const drop = (env, id) => Promise.all([env.CARDS.delete('m:' + id), env.CARDS.de
 const guard = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' };
 const json = (v, status = 200, more = {}) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...guard, ...more } });
 
-// Discord plays a moving picture; other apps would show it frozen or not at all, so they get the still one
-// binder links offer the moving picture to every app: those that cannot play it show its first frame, which is the still picture. These two leave out large pictures, so they get the small one
+// links offer the moving picture to every app: those that cannot play it show its first frame, which is the still picture. These two leave out large pictures, so they get the small one
 const small = request => /whatsapp|mastodon/i.test(request.headers.get('user-agent') || '');
-const moving = request => /discordbot/i.test(request.headers.get('user-agent') || '');
 function page(env, url, id, m, move) {
   const app = env.APP_URL, t = esc(m.name), here = `${url.origin}/c/${id}/`, d = esc([[m.meta, m.series].filter(Boolean).join(', '), m.done && 'Finished ' + m.done].filter(Boolean).join('. ')), from = new URL(app).origin;
   return new Response(`<!DOCTYPE html>
@@ -266,7 +264,7 @@ async function route(request, env) {
   if (get && (m = /^\/c\/([a-z0-9]+)(?:\/([a-z0-9.-]*))?$/.exec(p)) && ID.test(m[1])) {
     if (m[2] === undefined) return Response.redirect(`${url.origin}/c/${m[1]}/${url.search}`, 301);
     const c = await env.CARDS.get('m:' + m[1], 'json'); if (!c) throw new Refuse(404, 'gone');
-    if (m[2] === '') return page(env, url, m[1], c, moving(request) && !!c.files.motion);
+    if (m[2] === '') return page(env, url, m[1], c, !small(request) && !!c.files.motion);
     if (m[2] === 'card.json') { const { files, key, at, n, ...d } = c, v = k => files[k] ? `${k}?v=${n}` : null; const sr = seriesOf(d.series); return json({ ...d, ...(sr && sr[3] !== '-' ? { logo: '/logo/' + sr[0] + '?v=2' } : {}), home: env.APP_URL, front: v('front'), back: v('back'), photos: Object.keys(files).filter(k => k.startsWith('build-')).map(v) }); }
     const f = c.files[m[2] === 'motion.webp' ? 'motion' : m[2]]; if (!f) throw new Refuse(404, 'gone');
     const all = await env.CARDS.get('f:' + m[1], 'arrayBuffer'); if (!all) throw new Refuse(404, 'gone');
