@@ -36,6 +36,8 @@ header{margin-top:var(--lift)}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;z-index:5}header button{order:3}
 .ic{width:48px;padding:0;position:relative}.ic svg{width:24px;height:24px;display:block}header #find{order:2}
+/* the name shows on the closed binder and on friends' binders; once it is open the row folds away */
+header h1{transition:opacity .25s,height .4s,margin .4s,visibility .4s}header.in h1{opacity:0;visibility:hidden;pointer-events:none}
 header h1{margin-right:auto;flex:1 1 200px;display:flex;align-items:center;max-width:100%}
 #title{font:700 26px/1.1 "Public Sans",sans-serif;background:none;border:1px solid transparent;padding:4px 36px 4px 8px;margin-left:-8px;width:11em;max-width:100%;field-sizing:content;min-width:6em;text-overflow:ellipsis}
 @supports(field-sizing:content){#title{width:auto}}
@@ -102,7 +104,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 #hint{flex-basis:100%;text-align:center;margin:0;font-size:15px;color:var(--soft)}
 #hint button{min-height:44px;padding:0 6px;background:none;text-decoration:underline;font-size:15px}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#17181b;padding:12px 18px;border-radius:8px;max-width:min(480px,90vw);z-index:99;font-weight:500}
-@media(max-width:560px){header{padding:8px 12px}#title{font-size:22px}#hint{min-height:3em}footer{position:relative}#where{min-width:7.2em}#home{position:absolute;right:8px;top:10px;width:44px;padding:0}#home span{display:none}header h1{flex:1 1 calc(100% - 60px)}header button:not(.ic){flex:1 1 auto;padding:0 6px;font-size:14px;white-space:nowrap}}
+@media(max-width:560px){header{padding:8px 12px}#title{font-size:22px}#hint{min-height:3em}footer{position:relative}#where{min-width:7.2em}#home{position:absolute;right:8px;top:10px;width:44px;padding:0}#home span{display:none}header h1{flex:1 1 100%;height:44px}header{transition:padding .4s}header.in{padding-top:0}header.in h1{height:0;overflow:hidden}header button{order:1}header #find{order:3}#next.big{min-width:190px}header button:not(.ic){flex:1 1 auto;padding:0 6px;font-size:14px;white-space:nowrap}}
 @media(max-width:398px){#where{min-width:0}footer{column-gap:8px}}
 </style>
 <div id="room" aria-hidden="true"><svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
@@ -334,7 +336,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 #fr li i{flex:none;width:26px;height:34px;border-radius:2px 5px 5px 2px;background:var(--c);box-shadow:inset 3px 0 0 #0005,0 0 0 1px #ffffff40}#fr li em{font-style:normal;color:#ffb4ae;font-weight:600}
 #fr .chk{display:flex;gap:10px;align-items:center;min-height:44px}#fr .chk input{width:22px;height:22px;min-height:0;flex:none;accent-color:#d9302a}
 #fcode{font:700 24px/1.2 "Public Sans",sans-serif;letter-spacing:.06em;user-select:all;-webkit-user-select:all}
-@media(max-width:560px){header h1{flex:1 1 calc(100% - 120px)}}
+@media(max-width:560px){header #frb{order:2}}
 #fr form{display:flex;gap:8px}#fr form input{flex:1}
 </style>
 <dialog id="fr" class="sheet" aria-labelledby="frh"><div class="bar"><h2 id="frh">Friends</h2><button id="frx">Close</button></div><div class="in">
@@ -457,10 +459,11 @@ function render(){
   if(busy){dirty=true;return}dirty=false;
   const s=$('stage'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
   const was=spread;spread=W>600&&W/H>1.05;if(was!==spread&&k>=0)k=spread?k>>1:k*2;
-  U=Math.min(W/(spread?8:4.3),H/5.5);PW=U*3.7;PH=U*4.55;
+  U=Math.min(W/(spread?8:4.22),H/5.5);PW=U*3.7;PH=U*4.55;
   k=Math.min(k,maxK());if(!out)yaw=rest();const b=$('bind');b.style.cssText=`--u:${U}px;--fab:${FABS[cfg.fabric]||FABS.Charcoal};width:${spread?PW*2:PW}px;height:${PH}px`;
   base(k,k);if(k<0){const l=coverLeaf();l.style.transform='translateZ(calc(var(--d) + .4px))';b.append(l)}limit();s.classList.toggle('turnable',k<0);pose(k<0?0:1);s.classList.toggle('arr',!!draft);moveUI();
   const n=pageCount();
+  headIn(k>=0);$('prev').hidden=$('where').hidden=k<0;$('next').classList.toggle('big',k<0);
   $('where').textContent=k<0?'Closed':spread?`Pages ${k*2+1} and ${k*2+2} of ${n}`:`Page ${k+1} of ${n}`;
   $('prev').textContent=k===0?'Close':'Back';$('prev').disabled=k<0;$('next').textContent=k<0?'Open':'Next';$('next').disabled=k>=maxK();
   hint()}
@@ -469,12 +472,12 @@ function hint(){const h=$('hint');h.replaceChildren();
   if(ghost)return h.append('Drop it in any pocket. Rest it on a page edge to turn the page.');
   if(pick!=null)return h.append('Choose the pocket it should go in, or press Escape to leave it.');
   if(draft){const n=movedCards().length;return h.append(`${n} ${n===1?'card':'cards'} moved. Save to keep this arrangement, or move more cards.`)}
-  if(cards.length)return h.append(k<0?(cards.length===1?'1 kit inside. ':cards.length+' kits inside. ')+(assets?'Tap the cover to open it. Drag to turn it, pinch or scroll to zoom.':'Tap the cover to open it. Drag to turn it, pinch or scroll to zoom.'):assets?matchMedia('(pointer:fine)').matches?'Click a card to look closer, or drag it to move it. Click a page edge to turn the page. Drag the background to tilt the binder.':'Tap a card to look closer, or hold it to move it. Swipe to turn the page. Drag the background to tilt.':'Tap a card to look closer. Tap a page edge or swipe to turn the page. Drag the background to tilt the binder.');
+  if(cards.length)return h.append(k<0?(cards.length===1?'1 kit inside. ':cards.length+' kits inside. ')+(assets?'Tap the cover to open it. Drag to turn it, pinch or scroll to zoom.':'Tap the cover to open it. Drag to turn it, pinch or scroll to zoom.'):assets?matchMedia('(pointer:fine)').matches?'Click a card to look closer, or drag it to move it. Click a page edge to turn the page. Drag the background to tilt the binder, or click it to close.':'Tap a card to look closer, hold it to move it. Swipe to turn pages. Drag outside to tilt, tap there to close.':'Tap a card to look closer. Tap a page edge or swipe to turn the page. Drag the background to tilt the binder.');
   h.append(assets?k<0?'Open the binder to add your first card, drag to turn it around, or ':'Tap an empty pocket to add your first card, or ':'This binder is empty. You can ',el('button',{textContent:'try a sample card',onclick:()=>inspect(sample,$('hint'))}))}
 let state='Loading your cards';
 let leaf=null;
-function startLeaf(dir){
-  const to=k+dir;if(busy||to<-1||to>maxK())return false;busy=true;$('stage').classList.add('fly');
+function startLeaf(dir,to=k+dir){
+  if(busy||to<-1||to>maxK())return false;busy=true;$('stage').classList.add('fly');
   const lo=Math.min(k,to),hi=Math.max(k,to);base(lo,hi);let e;
   const back=L(hi)||el('div',{className:'page l blank'});
   if(lo<0){const gg=U*.13,rim=el('div',{className:'board fab l'}),hold=el('div',{},back);rim.style.cssText='inset:0;box-shadow:none';hold.style.cssText=`position:absolute;inset:${gg}px 0 ${gg}px ${gg}px`;e=coverLeaf([rim,hold]);e.lastChild.style.cssText=`inset:${-gg}px ${-gg}px ${-gg}px 0`}
@@ -482,8 +485,9 @@ function startLeaf(dir){
   $('bind').append(e);leaf={e,dir,to,cov:lo<0,t:dir>0?0:1};setLeaf(leaf.t);return true}
 function setLeaf(t){leaf.t=t=clamp(t,0,1);const up=Math.sin(t*Math.PI);leaf.cov?pose(t,up):pose(1,up*.45);leaf.e.style.transform=`translateZ(${(leaf.cov?DP()*(1-t):0)+2+Math.sin(t*Math.PI)*10}px) rotateY(${-180*t}deg)`;
   if(!spread)for(const f of leaf.e.children)f.style.opacity=clamp((1-t)*6,0,1)}
-async function endLeaf(ok){const l=leaf,go=ok?(l.dir>0?1:0):(l.dir>0?0:1);await tween(l.t,go,150+Math.abs(go-l.t)*550,setLeaf);if(ok)k=l.to;leaf=null;busy=false;$('stage').classList.remove('fly');render()}
-const turn=async d=>{if(busy)return;if(k<0){if(d<0)return;busy=true;await straight();busy=false}else rv=null;if(startLeaf(d))await endLeaf(true)};
+const headIn=on=>document.querySelector('header').classList.toggle('in',on&&!VIEW);
+async function endLeaf(ok){const l=leaf;if(l.cov)headIn(ok===(l.dir>0));const go=ok?(l.dir>0?1:0):(l.dir>0?0:1);await tween(l.t,go,150+Math.abs(go-l.t)*550,setLeaf);if(ok)k=l.to;leaf=null;busy=false;$('stage').classList.remove('fly');render()}
+const turn=async(d,to)=>{if(busy)return;if(k<0){if(d<0)return;busy=true;await straight();busy=false}else rv=null;if(startLeaf(d,to))await endLeaf(true)};
 $('home').onclick=()=>{if(!busy)straight(true)};$('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);
 addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||/INPUT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey)return;if(!busy&&(e.key==='-'||e.key==='='||e.key==='+')){zoomTo(Z*(e.key==='-'?1/1.12:1.12));return}if(e.shiftKey){const q={ArrowLeft:[0,-15],ArrowRight:[0,15],ArrowUp:[15,0],ArrowDown:[-15,0]}[e.key];if(q&&!busy){e.preventDefault();rv=null;RX+=q[0];RY+=q[1];limit();pose(k<0?0:1)}return}if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1)});
 
@@ -506,7 +510,7 @@ const SP=new Map();let pz=null;const gap=()=>{const[a,b]=[...SP.values()];return
 $('stage').addEventListener('wheel',e=>{e.preventDefault();if(busy||ghost)return;zoomTo(Z*Math.exp(-clamp(e.deltaMode?e.deltaY*16:e.deltaY,-120,120)*(e.ctrlKey?.01:.0013)))},{passive:false});
 $('stage').addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){SP.set(e.pointerId,[e.clientX,e.clientY]);
     if(SP.size===2&&!ghost){try{$('stage').setPointerCapture(e.pointerId)}catch{}if(g?.leaf&&leaf)endLeaf(false);clearTimeout(holdT);g=null;rv=null;pz={d:gap(),z:Z};return}}
-  if(pz||e.button||g||ghost)return;const p=e.target.closest('.pocket');rv=null;const bg=!e.target.closest('#bind')||e.target===$('bind');g={rot:!busy&&(k<0||bg),lx:e.clientX,ly:e.clientY,t:0,id:e.pointerId,x:e.clientX,y:e.clientY,p,n:p?+p.dataset.n:null,moved:false,mouse:e.pointerType==='mouse'};clearTimeout(holdT);if(p&&!g.mouse&&assets&&k>=0&&slot.has(g.n))holdT=setTimeout(()=>{if(g&&!g.moved)lift()},HOLD);try{$('stage').setPointerCapture(e.pointerId)}catch{}});
+  if(pz||e.button||g||ghost)return;const p=e.target.closest('.pocket'),spun=!!rv;rv=null;const bg=!e.target.closest('#bind')||e.target===$('bind');g={spun,rot:!busy&&(k<0||bg),lx:e.clientX,ly:e.clientY,t:0,id:e.pointerId,x:e.clientX,y:e.clientY,p,n:p?+p.dataset.n:null,moved:false,mouse:e.pointerType==='mouse'};clearTimeout(holdT);if(p&&!g.mouse&&assets&&k>=0&&slot.has(g.n))holdT=setTimeout(()=>{if(g&&!g.moved)lift()},HOLD);try{$('stage').setPointerCapture(e.pointerId)}catch{}});
 $('stage').addEventListener('contextmenu',e=>{if(g||ghost)e.preventDefault()}); // Android opens a menu on a long press
 $('stage').addEventListener('pointermove',e=>{if(SP.has(e.pointerId))SP.set(e.pointerId,[e.clientX,e.clientY]);if(pz){if(SP.size===2)zoomTo(pz.z*gap()/pz.d);return}if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x,dy=e.clientY-g.y;
   if(!g.moved&&Math.hypot(dx,dy)>9){g.moved=true;clearTimeout(holdT);
@@ -521,8 +525,17 @@ const drop=e=>{SP.delete(e.pointerId);if(pz){if(!SP.size)pz=null;return}if(!g||e
   if(ghost){const gh=ghost,x=e.clientX,y=e.clientY,ok=e.type==='pointerup';const put=()=>{if(busy)return setTimeout(put,40); // let a turning page land first
       gh.remove();ghost=null;const t=ok&&pocketAt(x,y),from=pick;pick=null;if(t)swap(from,+t.dataset.n);else render()};put();return}
   if(q.leaf){if(leaf)endLeaf(e.type==='pointerup'&&(leaf.dir>0?leaf.t>.22:leaf.t<.78));return}
-  if(q.moved||e.type!=='pointerup')return;skip=true;setTimeout(()=>skip=false,60);tap(document.elementFromPoint(e.clientX,e.clientY))};
+  if(q.moved||e.type!=='pointerup')return;skip=true;setTimeout(()=>skip=false,60);if(q.rot&&!q.spun&&beside(e.clientX,e.clientY))return shutUp();tap(document.elementFromPoint(e.clientX,e.clientY))};
 let skip=false;
+// a tap beside the open binder closes it, from any page. Not while cards wait to be saved, nor right after a window closed (the second half of a double tap)
+let dlgAt=0;document.addEventListener('close',()=>dlgAt=performance.now(),true);
+const beside=(x,y)=>{if(k<0||busy||ghost||draft||pick!=null||performance.now()-dlgAt<450)return false;const near=(e,h,v)=>{const r=e.getBoundingClientRect();return r.width&&x>r.left-h&&x<r.right+h&&y>r.top-v&&y<r.bottom+v};
+  return![...$('bind').querySelectorAll('.board,.page')].some(e=>near(e,16,10))&&![...document.querySelectorAll('header button,footer button,#where,#hint')].some(e=>near(e,12,12))};
+// the buttons slide down as it closes, so a double tap must not land on one
+const shutUp=async()=>{const h=document.querySelector('header').style;h.pointerEvents='none';try{await turn(-1,-1)}finally{h.pointerEvents=''}};
+// the empty space above and below the stage counts too. iPhones may skip clicks on plain areas, so this follows the finger itself
+let offAt=null;addEventListener('pointerdown',e=>{offAt=e.isPrimary&&!e.button&&!rv&&[document.body,document.querySelector('header'),document.querySelector('footer')].includes(e.target)?[e.clientX,e.clientY]:null});
+addEventListener('pointerup',e=>{const o=offAt;offAt=null;if(o&&Math.hypot(e.clientX-o[0],e.clientY-o[1])<9&&beside(e.clientX,e.clientY))shutUp()});
 $('stage').addEventListener('pointerup',drop);$('stage').addEventListener('pointercancel',drop);
 $('stage').addEventListener('click',e=>{if(skip||e.detail!==0)return;const n=e.target.closest('.pocket')?.dataset.n;tap(e.target);if(n&&!document.querySelector('dialog[open]'))document.querySelector(`.pocket[data-n="${n}"]`)?.focus()}); // keyboard presses
 function tap(t){if(busy||!t)return;if(t.closest('.cover,.shell'))return turn(1);if(t.closest('.spine'))return assets?openLabel():turn(1);const ed=t.closest('.edge');if(ed)return turn(+ed.dataset.d);const p=t.closest('.pocket');if(!p)return;const n=+p.dataset.n,c=slot.get(n);
@@ -1163,7 +1176,7 @@ async function fetchView(){const v=VIEW;if(!v||v.job)return;v.job=true;try{const
   catch(e){if(VIEW!==v)return;if(e.status===404){v.n=0;cards=[];place();v.msg='This binder is not shared any more. Ask your friend for a new link.';edBtns();render()}else if(!v.n){v.msg=e.message;v.again=true;render()}}
   finally{v.job=false}}
 const viewHint=h=>{if(VIEW.msg){h.append(VIEW.msg);if(VIEW.again)h.append(' ',el('button',{textContent:'Try again',onclick:()=>{VIEW.msg='Opening the binder';VIEW.again=false;hint();fetchView()}}));return}
-  const n=cards.length;h.append(k<0?`${VIEW.name?VIEW.name+'’s binder':'A friend’s binder'}, ${n} ${n===1?'card':'cards'}, updated ${ago(VIEW.at)}. Tap the cover to open it.`:'Tap a card to pick it up. Tap a page edge or swipe to turn the page.')};
+  const n=cards.length;h.append(k<0?`${VIEW.name?VIEW.name+'’s binder':'A friend’s binder'}, ${n} ${n===1?'card':'cards'}, updated ${ago(VIEW.at)}. Tap the cover to open it.`:'Tap a card to pick it up. Tap a page edge or swipe to turn the page. Tap outside to close.')};
 $('vback').onclick=()=>{history.pushState(null,'',location.pathname);route()};
 $('vsave').onclick=async()=>{const v=VIEW;try{await befriend(v.id,{title:cfg.title,name:v.name,fabric:cfg.fabric},cards.map(c=>c.id));toast('Saved. Find it under Friends any time.')}catch(e){toast(e.message)}};
 addEventListener('hashchange',route);addEventListener('popstate',route);
