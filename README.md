@@ -19,6 +19,12 @@ Shared cards are kept by a small Cloudflare Worker, in `service/`. Only the devi
 
 To look after shared cards, set a secret called `ADMIN_PASSWORD` (at least 10 characters) on the Worker in the Cloudflare dashboard, then open `/admin` on the Worker's address. Never put the password in this repository.
 
+## Series and grades
+
+**Series** is a list of Gundam series to pick from, with their title logos (or a small poster where there is no logo). Anything else can be typed in. Cards made earlier keep their text, and get the logo by themselves when the name is recognized. **Grade** is a menu; a card that already has another grade keeps it.
+
+The pictures come from [The Movie Database](https://www.themoviedb.org/) through the Worker, which holds the API key as the secret `TMDB_KEY`. This product uses the TMDB API but is not endorsed or certified by TMDB. Without the key, or offline, the names show as text.
+
 ## Share a whole binder, and the Friends list
 
 Choose **Friends**, then **Share my binder**. That gives a link and a short code. Friends can flip through the binder and pick up the cards, but not change anything. The shared copy follows the binder: a few seconds after a change it is updated by itself, or as soon as the device is online and the app is open again.

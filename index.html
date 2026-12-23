@@ -149,7 +149,8 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 .glare{background:radial-gradient(circle at var(--gx,50%) var(--gy,20%),#fff 0,#ffffff59 22%,#fff0 52%)}
 .holo{background:repeating-linear-gradient(115deg,#ff5f8f 0 6%,#ffe66b 12%,#6bffb0 18%,#5cc8ff 24%,#b98cff 30%,#ff5f8f 36%) var(--gx) var(--gy)/300% 300%;mix-blend-mode:color-dodge}
 .kb{position:absolute;inset:0;padding:9%;color:#2b2822;display:flex;flex-direction:column;gap:.5em;font:500 14px/1.35 "Public Sans",sans-serif;overflow:hidden}
-.kb h3{font-size:24px}.kb p{margin:0;border-top:1px solid #2b282255;padding-top:.5em}
+.kb h3{font-size:24px}.kb .slogo{align-self:stretch;height:24%;margin:0 0 .3em}.kb .slogo img{position:static;display:block;width:100%;height:100%;object-fit:contain}.slogo img.pale{filter:drop-shadow(0 0 .7px #000) drop-shadow(0 0 .7px #000) drop-shadow(0 1px 1.5px #0009)}#ilogo{margin:14px 0 2px}#ilogo[hidden]{display:none}#ilogo:not([hidden]){display:inline-block;padding:10px 14px;background:#6b717b;border-radius:8px}#ilogo img{display:block;max-width:182px;max-height:56px;object-fit:contain}
+.kb p{margin:0;border-top:1px solid #2b282255;padding-top:.5em}
 #tools{position:absolute;left:0;right:0;bottom:12px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 10px;cursor:default}
 #tools button{background:#000000a8;padding:0 14px}
 #ins aside{background:var(--panel);overflow-y:auto;padding:16px 20px 28px;display:flex;flex-direction:column;gap:16px}
@@ -182,7 +183,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <h3>Backup</h3><p id="bkt" class="meta" style="margin:0">Your cards are kept only on this device, in this browser. Save a backup now and then, or to move to another device.</p>
 <div class="row"><button id="bks">Save backup</button><label class="btn"><span>Restore a backup</span><input type="file" id="bkf" accept=".zip,application/zip"></label></div>
 <div class="row" id="bkq" hidden><span id="bkm"></span><button id="bky" class="go">Restore</button><button id="bkn">Cancel</button></div>
-<p class="err" id="lerr" role="alert" hidden></p></div></dialog>
+<p class="meta" id="tmdb" style="margin:0;font-size:14px">Series logos: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener"><img src="icons/tmdb.svg" alt="TMDB" height="16"></a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p><p class="err" id="lerr" role="alert" hidden></p></div></dialog>
 <dialog id="ins" aria-labelledby="iname">
 <div id="view" tabindex="0" aria-label="Card in 3D. Arrow keys turn it, F flips it, plus and minus zoom, R resets.">
 <div id="card"></div>
@@ -190,7 +191,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 </div>
 <aside>
 <div class="top"><button id="ishare" style="margin-right:auto">Share card</button><button id="iedit" class="ed">Edit</button><button id="iclose">Close</button></div>
-<div><h2 id="iname"></h2><p class="meta" id="imeta"></p></div>
+<div><h2 id="iname"></h2><p class="meta" id="imeta"></p><div id="ilogo" hidden></div></div>
 <div id="ibuild"></div>
 <div id="iman"></div>
 <p id="inotes"></p>
@@ -204,6 +205,12 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 #ed form{padding:18px 20px 24px;display:grid;gap:22px}
 #ed label{display:grid;gap:5px;font-weight:500}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.w{grid-column:1/-1}
+.combo{display:grid;gap:5px;scroll-margin-top:84px}.cin{position:relative}.cin input{padding-right:50px}#srb{position:absolute;right:1px;top:1px;bottom:1px;min-height:0;min-width:44px;padding:0;background:none}
+#srl{--mid:#6b717b;list-style:none;margin:0;padding:4px;max-height:min(348px,46vh);overflow-y:auto;overscroll-behavior:contain;background:var(--mid);border:1px solid #ffffff59;border-radius:8px}#srl[hidden]{display:none}
+#srl li{display:flex;align-items:center;gap:16px;min-height:48px;padding:8px 12px;border-radius:6px;cursor:pointer;line-height:1.25;font-weight:600;color:#fff}#srl li+li{box-shadow:0 -1px #ffffff2e}#srl li.on{outline:3px solid #fff;outline-offset:-3px}#srl li[aria-selected=true] span::after{content:"Chosen";display:block;font-weight:700}#srl li small{display:block;font-weight:500;font-size:14px}
+#srl li i{flex:none;width:210px;height:58px;display:grid;place-items:center}#srl li i img{max-width:210px;max-height:58px;min-width:0;min-height:0;object-fit:contain}#srl:not(.pics) li i,#srl li.nl i{display:none}#srl.pics li:not(.nl) span{font-size:14px;font-weight:500}#srl li.po i{height:88px}#srl li i img.poster{max-height:88px;border-radius:3px}#srl.pics li.po span{font-size:16px;font-weight:600}.kb .slogo.tall{height:42%}.kb .slogo.tall img{object-position:left}#ilogo:has(.poster){padding:0;background:none}#ilogo img.poster{max-height:132px;border-radius:5px}
+#srl p{margin:0;padding:10px;color:#fff}#srl img.deep,#ilogo img.deep{filter:drop-shadow(0 0 .6px #fff) drop-shadow(0 0 .6px #fff) drop-shadow(0 0 1px #ffffffb0)}
+@media(max-width:480px){#srl li{gap:12px;padding:8px}#srl li i{width:158px;height:52px}#srl li i img{max-width:158px;max-height:52px}}
 .sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .side{display:grid;gap:8px;justify-items:center;align-content:start;background:#121316;border-radius:10px;padding:14px;text-align:center}
 .side .pic{width:126px;height:176px;display:grid;place-items:center;border:2px dashed #ffffff4d;border-radius:8px;color:#c9ced6;font-size:14px;padding:6px;overflow:hidden}
@@ -244,14 +251,13 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 </div>
 <div class="two">
 <label class="w">Kit name<input id="k-name" name="name" maxlength="120" autocomplete="off"></label>
-<label>Grade<input id="k-grade" name="grade" list="grades" maxlength="30" autocomplete="off"></label>
+<label>Grade<select id="k-grade" name="grade"></select></label>
 <label>Scale<input id="k-scale" name="scale" list="scales" maxlength="20" autocomplete="off"></label>
-<label>Series<input id="k-series" name="series" maxlength="120" autocomplete="off"></label>
+<div class="w combo" id="sr"><label for="k-series">Series</label><div class="cin"><input id="k-series" name="series" maxlength="120" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="srl" aria-autocomplete="list" placeholder="Pick one, or type your own"><button type="button" id="srb" tabindex="-1" aria-label="Show the list of series"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><ul id="srl" role="listbox" aria-label="Series" hidden></ul></div>
 <label>Date finished<input id="k-done" name="done" type="date"></label>
 <label class="w">Card finish in 3D<select id="k-finish" name="finish"><option value="gloss">Glossy box print</option><option value="matte">Matte cardboard</option><option value="holo">Holographic</option></select></label>
 <label class="w">Notes<textarea id="k-notes" name="notes" rows="3" maxlength="4000"></textarea></label>
 </div>
-<datalist id="grades"><option>HG<option>RG<option>MG<option>MGSD<option>PG<option>EG<option>SD<option>FM<option>RE/100<option>No Grade</datalist>
 <datalist id="scales"><option>1/144<option>1/100<option>1/60<option>1/48<option>Non-scale</datalist>
 <div class="sec"><h3>Build photos</h3><div class="thumbs" id="tp"></div><div><label class="btn"><span>Add build photos</span><input type="file" id="fp" accept="image/*" multiple></label></div></div>
 <div class="sec"><h3>Instructions</h3>
@@ -498,6 +504,21 @@ $('arr').onclick=()=>{arrange=!arrange;pick=null;$('arr').classList.toggle('on',
 $('add').onclick=()=>edit(null,null);
 const ro=new ResizeObserver(()=>render());ro.observe($('stage'));
 
+/* ---------- series and their logos ---------- */
+/*SERIES (from series.py)*/
+const SERIES=[["gundam","Mobile Suit Gundam",1979,"tv",["0079","msg","first gundam","original gundam","gundam 0079","mobile suit gundam 0079"]],["zeta","Mobile Suit Zeta Gundam",1985,"tv",["z gundam","mobile suit z gundam","gundam zeta"]],["zz","Mobile Suit Gundam ZZ",1986,"tv",["double zeta","zz gundam","gundam double zeta"]],["cca","Mobile Suit Gundam: Char's Counterattack",1988,"movie",["cca","chars counter attack"]],["0080","Mobile Suit Gundam 0080: War in the Pocket",1989,"tv",["0080","war in the pocket","gundam 0080"]],["0083","Mobile Suit Gundam 0083: Stardust Memory",1991,"tv",["0083","stardust memory","gundam 0083"]],["f91","Mobile Suit Gundam F91",1991,"movie",["f91"]],["victory","Mobile Suit Victory Gundam",1993,"tv",["victory","v gundam","gundam victory","mobile suit v gundam"]],["08ms","Mobile Suit Gundam: The 08th MS Team",1996,"tv",["08th ms team","the 08th ms team","08 ms team","08th team","gundam 08th ms team"]],["igloo","Mobile Suit Gundam MS IGLOO",2004,"tv",["igloo"]],["unicorn","Mobile Suit Gundam Unicorn",2010,"tv",["gundam uc","gundam unicorn re 0096","mobile suit gundam unicorn re 0096","unicorn re 0096"]],["origin","Mobile Suit Gundam: The Origin",2015,"tv",["origin","the origin","gundam origin"]],["thunderbolt","Mobile Suit Gundam Thunderbolt",2015,"tv",[]],["twilight","Mobile Suit Gundam: Twilight AXIS",2017,"movie",[]],["narrative","Mobile Suit Gundam Narrative",2018,"movie",["gundam nt","mobile suit gundam nt"]],["hathaway","Mobile Suit Gundam Hathaway",2021,"movie",["hathaways flash","gundam hathaways flash","mobile suit gundam hathaways flash"]],["doan","Mobile Suit Gundam: Cucuruz Doan's Island",2022,"movie",["doans island"]],["requiem","Gundam: Requiem for Vengeance",2024,"tv",["requiem for vengeance"]],["msv","Mobile Suit Variation",1983,"-",["msv"]],["sentinel","Gundam Sentinel",1987,"-",[]],["crossbone","Mobile Suit Crossbone Gundam",1994,"-",["crossbone"]],["blue","Gundam Side Story: The Blue Destiny",1996,"-",["blue destiny"]],["aoz","Advance of Zeta: The Flag of Titans",2002,"-",["aoz","advance of zeta"]],["g","Mobile Fighter G Gundam",1994,"tv",["g gundam"]],["wing","Mobile Suit Gundam Wing",1995,"tv",["new mobile report gundam wing"]],["ew","Mobile Suit Gundam Wing: Endless Waltz",1998,"movie",["endless waltz","gundam wing the endless waltz","gundam wing ew","wing endless waltz"]],["x","After War Gundam X",1996,"tv",["gundam x","gundamx","mobile suit gundam x"]],["turna","Turn A Gundam",1999,"tv",["turn a","∀ gundam","∀"]],["seed","Mobile Suit Gundam SEED",2002,"tv",[]],["destiny","Mobile Suit Gundam SEED Destiny",2004,"tv",["destiny"]],["astray","Mobile Suit Gundam SEED Astray",2002,"-",["astray","gundam astray"]],["stargazer","Mobile Suit Gundam SEED C.E. 73: Stargazer",2006,"tv",["stargazer","seed stargazer","gundam seed stargazer"]],["freedom","Mobile Suit Gundam SEED Freedom",2024,"movie",[]],["00","Mobile Suit Gundam 00",2007,"tv",["00","double o","gundam double o"]],["trailblazer","Mobile Suit Gundam 00: A Wakening of the Trailblazer",2010,"movie",["awakening of the trailblazer","a wakening of the trailblazer","gundam 00 awakening of the trailblazer"]],["age","Mobile Suit Gundam AGE",2011,"tv",[]],["greco","Gundam Reconguista in G",2014,"tv",["g reco","reconguista in g","gundam g no reconguista"]],["ibo","Mobile Suit Gundam: Iron-Blooded Orphans",2015,"tv",["ibo","tekketsu"]],["urdr","Mobile Suit Gundam: Iron-Blooded Orphans - Urdr-Hunt",2025,"movie",["urdr hunt","ibo urdr hunt","Mobile Suit Gundam: Iron-Blooded Orphans - Urdr-Hunt: Path of the Little Challenger"]],["witch","Mobile Suit Gundam: The Witch from Mercury",2022,"tv",["g witch","witch from mercury","twfm","gwitch","the witch from mercury","gundam witch from mercury","gundam the witch from mercury"]],["gquuuuuux","Mobile Suit Gundam GQuuuuuuX",2025,"tv",["gquuuuuux","gquuux","gquuuux","gquuuuux","g quuuuuux"]],["beginning","Model Suit Gunpla Builders Beginning G",2010,"tv",["gunpla builders beginning g","gunpla builders","beginning g"]],["bf","Gundam Build Fighters",2013,"tv",["build fighters","gbf"]],["bft","Gundam Build Fighters Try",2014,"tv",["build fighters try","gbft"]],["bd","Gundam Build Divers",2018,"tv",["build divers","gbd"]],["rerise","Gundam Build Divers Re:RISE",2019,"tv",["build divers rerise","rerise","gbdr"]],["breaker","Gundam Breaker Battlogue",2021,"tv",["breaker battlogue"]],["metaverse","Gundam Build Metaverse",2023,"tv",["build metaverse"]],["sdforce","SD Gundam Force",2004,"tv",["superior defender gundam force"]],["sangoku","SD Gundam World Sangoku Soketsuden",2019,"tv",["sangoku soketsuden"]],["heroes","SD Gundam World Heroes",2021,"tv",[]]];
+const sNorm=t=>String(t||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9∀]/g,''),sKeys=new Map();
+for(const s of SERIES)for(const n of [s[1],...s[4]]){const f=sNorm(n);for(const v of [f,f.replace(/^mobilesuit(?=.{3})/,''),f.replace(/^(mobilesuit)?gundam(the)?(?=.{3})/,'')])if(v!=='gundam'&&(v.length>2||v===f)&&!sKeys.has(v))sKeys.set(v,s)}
+const seriesOf=t=>sKeys.get(sNorm(t))||null;
+/*END SERIES*/
+// Logos come from the link service on the public site. The private copy cannot load outside pictures, so it shows names only.
+const LOGO='https://box-card-links.atomicshogun.workers.dev/logo/',logoOf=t=>{const s=LOGO&&seriesOf(t);return s&&s[3]!=='-'?LOGO+s[0]+'?v=2':''};
+// calls back only once the picture is really there, so a missing logo or no connection leaves the name as text
+const pale=i=>{try{const c=el('canvas',{width:80,height:40}),x=c.getContext('2d');x.drawImage(i,0,0,80,40);const d=x.getImageData(0,0,80,40).data;let all=0,lt=0;for(let q=0;q<d.length;q+=4)if(d[q+3]>90){all++;if(d[q]*.3+d[q+1]*.59+d[q+2]*.11>150)lt++}return lt>all*.3}catch{return true}};
+// a few series have a poster instead of a title logo; those keep their name as text too
+const toneOf=i=>i.naturalHeight>i.naturalWidth?'poster':pale(i)?'pale':'deep';
+const withLogo=(t,ok)=>{const u=logoOf(t);if(!u)return;const i=el('img',{alt:t,decoding:'async',draggable:false,crossOrigin:'anonymous'});i.onload=()=>{if(i.naturalWidth<2)return;i.className=toneOf(i);ok(i)};i.src=u};
+
 /* ---------- 3D inspector ---------- */
 let cur=null,S,aim,vel,raf=0,moving=false,CW=0,CH=0;const home=()=>({x:0,y:0,s:1,p:0,w:0});
 function sizeCard(){const v=$('view'),W=v.clientWidth,H=v.clientHeight-70,r=cur.land?88/63:63/88;CW=Math.min(W*.74,H*.86*r);CH=CW/r;$('card').style.cssText=`--cr:${curve(cur,!cur.land)};width:${CW}px;height:${CH}px;margin:${-CH/2}px 0 0 ${-CW/2}px`}
@@ -505,7 +526,7 @@ function buildCard(){const c=$('card');c.replaceChildren();c.className=cur.land?
   for(let i=0;i<7;i++){const d=el('div',{className:'ply'});d.style.transform=`translateZ(${-T/2+.4+i*(T-.8)/6}px)`;c.append(d)}
   const lay=f=>{if(cur.finish==='holo')f.append(el('u',{className:'holo'}));f.append(el('u',{className:'glare'}),el('u',{className:'shade'}));return f};
   const a=lay(el('div',{className:'face'},el('img',{src:src(cur.front),alt:cur.name})));a.style.transform=`translateZ(${T/2}px)`;
-  let bk;if(cur.back)bk=el('img',{src:src(cur.back),alt:'Back of the card'});else{bk=el('div',{className:'kb'},el('h3',{textContent:cur.name}));const m=meta(cur);if(m)bk.append(el('p',{textContent:m}));if(cur.series)bk.append(el('p',{textContent:cur.series}));if(cur.done)bk.append(el('p',{textContent:'Finished '+day(cur.done)}))}
+  let bk;if(cur.back)bk=el('img',{src:src(cur.back),alt:'Back of the card'});else{bk=el('div',{className:'kb'},el('h3',{textContent:cur.name}));const m=meta(cur);if(m)bk.append(el('p',{textContent:m}));if(cur.series){const box=bk,p=el('p',{textContent:cur.series});bk.append(p);withLogo(cur.series,i=>{const po=i.className==='poster';if(!po)p.remove();box.prepend(el('div',{className:po?'slogo tall':'slogo'},i))})}if(cur.done)bk.append(el('p',{textContent:'Finished '+day(cur.done)}))}
   const b=lay(el('div',{className:'face'},bk));b.style.transform=`rotateY(180deg) translateZ(${T/2}px)`;c.append(a,b)}
 function draw(){const r=Math.PI/180,sy=Math.sin(S.w*r),sp=Math.sin(S.p*r),fx=Math.abs(Math.cos(S.w*r)*Math.cos(S.p*r)),c=$('card');
   c.style.transform=`translate3d(${S.x}px,${S.y}px,0) scale3d(${S.s},${S.s},${S.s}) rotateX(${S.p}deg) rotateY(${S.w}deg)`;
@@ -524,7 +545,7 @@ function inspect(c,from){cur=c;moving=false;modeUI();const d=$('ins');if(!d.open
   details();buildCard();sizeCard();S=home();vel={w:0,p:0};
   if(from&&!still){const r=from.getBoundingClientRect(),v=$('view').getBoundingClientRect();S.x=r.x+r.width/2-(v.x+v.width/2);S.y=r.y+r.height/2-(v.y+v.height*.46);S.s=clamp(r.height/CH,.1,.6);S.w=-150;S.p=15;aim={...home(),w:-14,p:6}}
   draw();kick()}
-function details(){const c=cur;$('iname').textContent=c.name;$('imeta').textContent=[meta(c),c.series,c.done&&'Finished '+day(c.done)].filter(Boolean).join(', ');$('inotes').textContent=c.notes||'';
+function details(){const c=cur;$('iname').textContent=c.name;const facts=s=>$('imeta').textContent=[meta(c),s,c.done&&'Finished '+day(c.done)].filter(Boolean).join(', ');facts(c.series);$('ilogo').hidden=true;$('ilogo').replaceChildren();withLogo(c.series,i=>{if(cur!==c)return;$('ilogo').replaceChildren(i);$('ilogo').hidden=false;if(i.className!=='poster')facts('')});$('inotes').textContent=c.notes||'';
   $('iedit').hidden=!assets||!!c.sample;$('ishare').hidden=!!VIEW;$('ishare').onclick=()=>shareCard(c);const can=assets&&!c.sample,B=$('ibuild'),M=$('iman');B.replaceChildren();M.replaceChildren();
   const ph=c.photos||[];
   if(ph.length){const gal=el('div',{className:'gal'},...ph.map((p,i)=>el('button',{onclick:()=>light(ph,i),'aria-label':`Open build photo ${i+1}`},el('img',{src:src(p),alt:`Finished build, photo ${i+1}`}))));B.append(gal);
@@ -683,11 +704,27 @@ function warp(img,q){const p=q.map(([x,y])=>[x*(img.width-1),y*(img.height-1)]),
   x.putImageData(O,0,0);return c}
 
 /* ---------- editor ---------- */
+// the series picker: a list to choose from, with anything else still allowed
+{const I=$('k-series'),L=$('srl');let at=-1,typed=false,none=new Set();const shown=()=>[...L.querySelectorAll('li')];
+const move=n=>{const a=shown();if(!a.length)return;at=(n+a.length)%a.length;a.forEach((li,i)=>li.classList.toggle('on',i===at));a[at].scrollIntoView({block:'nearest'});I.setAttribute('aria-activedescendant',a[at].id)};
+const shut=()=>{L.hidden=true;at=-1;I.setAttribute('aria-expanded',false);I.removeAttribute('aria-activedescendant')};
+const take=s=>{I.value=s[1];typed=false;shut()};
+const show=()=>{const now=seriesOf(I.value),q=typed?sNorm(I.value):'',hit=SERIES.filter(s=>!q||[s[1],...s[4]].some(n=>sNorm(n).includes(q)));at=-1;I.removeAttribute('aria-activedescendant');L.classList.toggle('pics',!!LOGO);
+  L.replaceChildren(...(hit.length?hit.map(s=>{const pic=el('i'),u=!none.has(s[0])&&logoOf(s[1]);
+    const li=el('li',{id:'sr-'+s[0],className:u?'':'nl',onclick:()=>take(s)},pic,el('span',{textContent:s[1]}));li.lastChild.append(el('small',{textContent:s[2]}));if(u){const g=el('img',{alt:'',loading:'lazy',decoding:'async',crossOrigin:'anonymous'});g.onload=()=>{g.className=toneOf(g);li.classList.toggle('po',g.className==='poster')};g.onerror=()=>{none.add(s[0]);li.className+=' nl'};g.src=u;pic.append(g)}li.setAttribute('role','option');li.setAttribute('aria-selected',s===now);return li}):[el('p',{className:'meta',textContent:'Not in the list. Your own text is fine.'})]));
+  const fresh=L.hidden;L.hidden=false;I.setAttribute('aria-expanded',true);if(fresh){const d=$('ed').getBoundingClientRect(),b=L.getBoundingClientRect();if(b.bottom>Math.min(d.bottom,visualViewport?.height||innerHeight))$('sr').scrollIntoView({block:'start',behavior:still?'auto':'smooth'})}const sel=L.querySelector('[aria-selected=true]');L.scrollTop=sel&&!q?sel.offsetTop-L.offsetTop-60:0};
+L.onmousedown=e=>e.preventDefault();$('srb').onmousedown=e=>e.preventDefault();$('srb').onclick=()=>{if(!L.hidden)return shut();typed=false;I.focus();show()};
+I.onclick=()=>{if(L.hidden){typed=false;show()}};I.oninput=()=>{typed=true;show()};I.onblur=shut;
+I.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(L.hidden){typed=false;show()}move(at<0?(e.key==='ArrowDown'?0:-1):at+(e.key==='ArrowDown'?1:-1))}
+  else if(e.key==='Enter'&&!L.hidden){e.preventDefault();if(at>=0)shown()[at].click();else shut()}else if(e.key==='Escape'&&!L.hidden){e.preventDefault();e.stopPropagation();shut()}};}
+// Grades to choose from. A card that already has another grade keeps it, as an extra choice on that card only.
+const GRADES=['MG','RG','HG','EG','RE100','Full Mechanics'],gKey=t=>String(t).toLowerCase().replace(/[^a-z0-9]/g,''),gSame={fm:'Full Mechanics',mastergrade:'MG',realgrade:'RG',highgrade:'HG',entrygrade:'EG',reborn100:'RE100'};
+const setF=(f,v)=>{const e=$('k-'+f);if(f==='grade'){const g=v&&(GRADES.find(x=>gKey(x)===gKey(v))||gSame[gKey(v)]||v);e.replaceChildren(el('option',{value:'',textContent:'Choose a grade'}),...[...GRADES,...(g&&!GRADES.includes(g)?[g]:[])].map(x=>el('option',{value:x,textContent:x})));e.value=g}else e.value=v};
 const F=['name','grade','scale','series','done','finish','notes','link'];let E=null;
 const FULL=[[0,0],[1,0],[1,1],[0,1]],unflat=a=>Array.isArray(a)&&a.length===8&&a.every(v=>Number.isFinite(v)&&v>=0&&v<=1)?[0,2,4,6].map(i=>[a[i],a[i+1]]):null,flat=q=>q?q.flat().map(v=>+v.toFixed(5)):null;
 const item=v=>({id:v,url:src(v)}),fresh=b=>({blob:b,url:URL.createObjectURL(b)});
 function edit(c,pos,focus){if(!assets)return;E={c,pos,front:c?item(c.front):null,land:!!c?.land,corner:cor(c),back:c?.back?item(c.back):null,frontO:c?.frontO?item(c.frontO):null,frontQ:unflat(c?.frontQ),backO:c?.backO?item(c.backO):null,backQ:unflat(c?.backQ),photos:(c?.photos||[]).map(item),pages:(c?.pages||[]).map(item),pdf:c?.pdf?{id:c.pdf,name:c.pdfName||'Instructions PDF'}:null};
-  for(const f of F)$('k-'+f).value=c?.[f]||(f==='finish'?'gloss':'');$('edt').textContent=c?'Edit card':'Add a card';$('eerr').hidden=true;$('delr').hidden=!c;$('del').hidden=false;$('dely').hidden=true;paintE();round(E.corner);$('ed').showModal();$('ed').scrollTop=0;
+  for(const f of F)setF(f,c?.[f]||(f==='finish'?'gloss':''));$('edt').textContent=c?'Edit card':'Add a card';$('eerr').hidden=true;$('delr').hidden=!c;$('del').hidden=false;$('dely').hidden=true;paintE();round(E.corner);$('ed').showModal();$('ed').scrollTop=0;
   if(focus){const t=$(focus);t.scrollIntoView({block:'center'});t.focus({preventScroll:true})}}
 function paintE(){const pic=(b,v,t)=>b.replaceChildren(v?el('img',{src:v.url,alt:'',onload(){this.style.borderRadius=curve(E,this.naturalWidth<this.naturalHeight)}}):t);
   pic($('pf'),E.front,'Front of the card');pic($('pb'),E.back,'Back (optional). Without one, the back shows card stock with the kit details.');$('rb').hidden=$('eb1').hidden=!E.back;$('ef1').hidden=!E.front;$('ft').textContent=E.front?'Replace photo':'Front photo';$('bt').textContent=E.back?'Replace photo':'Back photo';
