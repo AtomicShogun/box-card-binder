@@ -1233,12 +1233,11 @@ let routing=Promise.resolve();const route=()=>routing=routing.then(async()=>{con
   if($('ed').open||lab||ghost){history.replaceState(null,'',VIEW?'#b='+VIEW.id:location.pathname);return toast('Finish what you are editing first, then open the link again.')}
   while(busy)await new Promise(r=>setTimeout(r,60));$('title').blur();putAway();
   if(!id){VIEW=null;assets=MINE.assets;cfg=MINE.cfg;cards=MINE.cards;place();setTitle();edBtns();toShelf();return}
-  const f=FR.find(q=>q.id===id);if(shOpen!==id)shOpen='';VIEW={id,n:0,msg:'Opening the binder'};assets=null;cfg=f?{title:f.title,fabric:f.fabric,label:friendLabel(f)}:{title:'Box card binder'};cards=[];place();setTitle();edBtns();if(shelved)offShelf(id);else{shAway=id;paintShelf();render()}fetchView()});
+  const f=FR.find(q=>q.id===id);VIEW={id,n:0,msg:'Opening the binder'};assets=null;cfg=f?{title:f.title,fabric:f.fabric,label:friendLabel(f)}:{title:'Box card binder'};cards=[];place();setTitle();edBtns();if(shelved)offShelf(id);else{shAway=id;paintShelf();render()}fetchView()});
 async function fetchView(){const v=VIEW;if(!v||v.job)return;v.job=true;try{const b=await service('GET',`/api/binders/${v.id}${v.n?'?n='+v.n:''}`);if(VIEW!==v||b.same)return;
     while(busy||ghost)await new Promise(r=>setTimeout(r,60));if(VIEW!==v)return;const url=f=>f?`${LINKS}/api/binders/${v.id}/files/${encodeURIComponent(f)}`:null,first=!v.n;v.n=b.n;v.at=b.at;v.name=b.name;v.label=b.label||null;v.msg='';
     cfg={title:b.title,fabric:FABS[b.fabric]?b.fabric:'Charcoal',cover:b.cover?{id:url(b.cover.id),fit:b.cover.fit}:null,label:friendLabel(b)};cards=b.cards.map(c=>({...c,front:url(c.front),back:url(c.back),photos:c.photos.map(url)}));place();setTitle();edBtns();render();
     looks.set(v.id,{n:b.n,at:b.at,ids:b.cards.map(c=>c.id)});if(FR.some(q=>q.id===v.id)){await befriend(v.id,b,b.cards.map(c=>c.id))}
-    shOpenNow();
     if(cur&&!first){const c=cards.find(q=>q.id===cur.id);if(c){cur=c;details();buildCard();sizeCard();draw()}else $('ins').close()}}
   catch(e){if(VIEW!==v)return;if(e.status===404){v.n=0;cards=[];place();v.msg='This binder is not shared any more. Ask your friend for a new link.';edBtns();render()}else if(!v.n){v.msg=e.message;v.again=true;render()}}
   finally{v.job=false}}
@@ -1311,7 +1310,7 @@ $('rvgo').onclick=findAll;$('rvx').onclick=()=>$('rv').close();
 /* ---------- the bookshelf ---------- */
 // The app opens here. Three fixed shelves: the person's own binders on the top two, friends' on the third, which slides sideways when it is full.
 // The wood is one drawing on a canvas; the binders are buttons in front of it. `mine()` is a list, so more binders of one's own only need more entries.
-let shelved=true,shAway='',shOpen='',shSig='',shG=null,shAt=[60,60],shutAt=0;
+let shelved=true,shAway='',shSig='',shG=null,shAt=[60,60],shutAt=0;
 const okLabel=l=>{if(!l||typeof l!=='object')return null;const ink=(Array.isArray(l.ink)?l.ink:[]).filter(k=>typeof k?.d==='string'&&/^M[\d. L-]+$/.test(k.d)).map(k=>({d:k.d,c:PENS.includes(k.c)?k.c:PENS[0]})),o={a:String(l.a||'').slice(0,40),b:String(l.b||'').slice(0,60),pen:PENS.includes(l.pen)?l.pen:PENS[0],ink};return JSON.stringify(ink).length>6e4?{...o,ink:[]}:o};
 // what a friend's spine says when they have not made a label: whose it is, or else what it is called
 const friendLabel=f=>f.label||{a:(f.name||f.title).slice(0,40),b:'',pen:PENS[0],ink:[]};
@@ -1347,7 +1346,7 @@ function paintShelf(){const S=$('shelf'),aw=S.clientWidth-28,ah=S.clientHeight-8
   const S0=.965,bh=ch*.83,bw=bh*.88/3.6,gap=bw*1.1,pad=(shG.vx-(shG.vx-L)*S0)-L+bw*.35,fits=Math.max(1,Math.floor((R-L-pad*1.6)/gap)),rows=[own.slice(0,fits),own.slice(fits),fr];
   rows.forEach((list,i)=>{const y=top+i*(ch+brd),b=y+ch,base=shG.vy+(b-shG.vy)*S0-1,n=list.length+(i===2?1:0),box=el('div',{className:'shin'}),row=el('div',{className:'shrow'},box);row.dataset.r=i;row.dataset.y=y;row.style.cssText=`left:${L}px;top:${y}px;width:${R-L}px;height:${ch}px`;if(n){row.setAttribute('role','group');row.setAttribute('aria-label',i===2?'Friends':'My binders')}
     const need=pad*2+n*gap;box.style.width=Math.max(R-L,need>R-L?need:0)+'px';const put=(e,j)=>{e.style.left=pad+j*gap+'px';e.style.top=base-bh-y+'px';e.style.width=bw+'px';e.style.height=bh+'px';box.append(e)};list.forEach((o,j)=>put(bookEl(o,bw,bh),j));
-    if(i===2){const a=el('button',{className:'bkadd',textContent:'+',title:'Add a friend',onclick:()=>{$('frb').click();$('frc').focus()}});a.setAttribute('aria-label','Add a friend');a.dataset.id='+';put(a,list.length)}
+    if(i===2){const a=el('button',{className:'bkadd',textContent:'+',title:'Add a friend',onclick:()=>{$('frb').click();$('frc').focus()}});a.setAttribute('aria-label','Add a friend');a.dataset.id='+';put(a,list.length);if(list.length)a.style.left=parseFloat(a.style.left)+Math.max(0,(shG.vx-L-pad-(list.length-1)*gap-bw)*.109)+3+'px'} // clear of the last binder's side
     C.append(row);if(need>R-L){row.scrollLeft=sls[i]||0;row.onscroll=()=>shelfSides(row);row.onwheel=e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){row.scrollLeft+=e.deltaMode?e.deltaY*16:e.deltaY;e.preventDefault()}};for(const d of[-1,1]){const g=el('button',{className:'shgo',textContent:d<0?'‹':'›',onclick:()=>row.scrollBy({left:d*(R-L)*.7,behavior:still?'auto':'smooth'})});g.dataset.r=i;g.setAttribute('aria-label',d<0?'Earlier binders':'More binders');g.style.cssText=`top:${y+ch/2-22}px;${d<0?`left:${L+2}px`:`left:${R-38}px`}`;C.append(g)}}shelfSides(row)});
   if(was!=null)C.querySelector(`[data-id="${was}"]`)?.focus({preventScroll:true});if(shelved)hint()}
 const shelfHint=()=>!loaded&&!/^Loading/.test(state)?state:(matchMedia('(pointer:fine)').matches?'Click':'Tap')+' a binder to take it down.';
@@ -1355,7 +1354,7 @@ const shelfHint=()=>!loaded&&!/^Loading/.test(state)?state:(matchMedia('(pointer
 let BX=0,BY=0,BT=1;
 const shMode=on=>{shelved=on;document.body.classList.toggle('atshelf',on);$('shelf').classList.toggle('behind',!on);$('shelf').inert=!on};
 function offShelf(id){if(!shelved)return;shAway=id;shMode(false);paintShelf();render()}
-function toShelf(){k=-1;shAway=shOpen='';BX=BY=0;BT=1;shMode(true);render();shelfFit();hint()}
+function toShelf(){k=-1;shAway='';BX=BY=0;BT=1;shMode(true);render();shelfFit();hint()}
 const bookOn=id=>$('case').querySelector(`.bk[data-id="${id}"]`);
 const spineAt=r=>{RX=-14;RY=90-yaw;Z=.25;BX=BY=0;BT=1;for(let i=0;i<5;i++){pose(0);const q=$('bind').querySelector('.spine').getBoundingClientRect(),h=r.height/q.height;Z*=h;BT*=r.width/q.width/h;BX+=r.x+r.width/2-q.x-q.width/2;BY+=r.y+r.height/2-q.y-q.height/2}return{RX,RY,Z,BX,BY,BT}};
 const bkRun=(ms,f)=>new Promise(r=>{const s=performance.now(),g=()=>{const t=clamp((performance.now()-s)/ms,0,1);f(t);t<1?requestAnimationFrame(g):r()};g()}),ease3=t=>t<.5?4*t*t*t:1-((2-2*t)**3)/2;
@@ -1364,13 +1363,11 @@ const shStep=(a,b,v,up,ring)=>{const m=q=>a[q]+(b[q]-a[q])*v;RX=m('RX');RY=m('RY
 const HAND={RX:0,RY:0,Z:1,BX:0,BY:0,BT:1};
 async function takeDown(id){if(busy||!shelved||document.querySelector('dialog[open]'))return;const me=id==='me',b=bookOn(id);b?.scrollIntoView({block:'nearest',inline:'nearest'});const r=b?.getBoundingClientRect(),keys=document.activeElement===b&&b.matches(':focus-visible');
   if(!me&&looks.get(id)?.gone){toast('That binder is not shared any more.');return $('frb').click()}
-  if(!me){shOpen=id;history.pushState(null,'','#b='+id);await route();if(VIEW?.id!==id)return}else offShelf(id);
+  if(!me){history.pushState(null,'','#b='+id);await route();if(VIEW?.id!==id)return}else offShelf(id);
   if(!still&&r){busy=true;document.body.classList.add('flying');$('stage').classList.add('fly');const a=spineAt(r),ring=shRing();try{await bkRun(860,t=>{const u=ease3(clamp(t/.32,0,1)),v=ease3(clamp((t-.16)/.84,0,1));shStep(a,HAND,v,u*(1-v),ring);if(t>.6)document.body.classList.remove('flying')})}finally{document.body.classList.remove('flying');$('stage').classList.remove('fly');RX=RY=BX=BY=0;Z=BT=1;busy=false;render()}}
-  if(keys)$('next').focus();shOpenNow()}
-// a friend's binder has nothing to rename or customize, so it opens by itself once its cards are here
-const shOpenNow=()=>{if(shOpen&&VIEW?.id===shOpen&&VIEW.n&&!busy&&k<0){shOpen='';turn(1)}};
+  if(keys)$('next').focus()}
 async function putBack(){if(shelved||busy||ghost||pick!=null||document.querySelector('dialog[open]'))return;if(draft)return toast('Save or cancel the cards you moved first.');if(k>=0){await turn(-1,-1);if(k>=0)return}
-  const id=VIEW?VIEW.id:'me',b=bookOn(id),keys=document.activeElement?.matches?.(':focus-visible');$('title').blur();rv=null;shOpen='';
+  const id=VIEW?VIEW.id:'me',b=bookOn(id),keys=document.activeElement?.matches?.(':focus-visible');$('title').blur();rv=null;
   if(b&&!still){busy=true;b.scrollIntoView({block:'nearest',inline:'nearest'});const r=b.getBoundingClientRect(),y=RY-Math.round(RY/360)*360,a={RX,RY:y,Z,BX:0,BY:0,BT:1},e=spineAt(r),ring=shRing();document.body.classList.add('flying');$('stage').classList.add('fly');$('shelf').classList.remove('behind');
     try{await bkRun(800,t=>{const v=ease3(clamp(t/.84,0,1)),u=1-ease3(clamp((t-.66)/.34,0,1));shStep(a,e,v,u*v,ring)})}finally{document.body.classList.remove('flying');$('stage').classList.remove('fly');busy=false;RX=RY=BX=BY=0;Z=BT=1}}
   if(VIEW){history.pushState(null,'',location.pathname);await route()}else toShelf();if(keys)bookOn(id)?.focus()}
