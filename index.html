@@ -1226,7 +1226,7 @@ let stT=0;$('fstop').onclick=async()=>{const b=$('fstop');if(!stT){b.textContent
   try{try{await service('DELETE','/api/binders/'+SHARE.id,null,SHARE.key)}catch(e){if(e.status!==404)throw e}await db.doc('share/main').delete();SHARE=null;syMsg='';syClash=false;toast('Your binder is not shared any more.')}catch(e){frErr('fserr','Sharing was not stopped. '+e.message)}b.disabled=false;b.textContent='Stop sharing';paintShare2()};
 
 // looking at a friend's binder: the same binder, with nothing to edit
-const goBinder=id=>{if(location.hash==='#b='+id)route();else location.hash='b='+id};
+const goBinder=id=>{if(location.hash!=='#b='+id)history.pushState({shelf:1},'','#b='+id);route()};
 const edBtns=()=>{moveUI();$('vback').hidden=!VIEW;$('vsave').hidden=!db||!VIEW||!VIEW.n||VIEW.id===SHARE?.id||FR.some(f=>f.id===VIEW.id)};
 const putAway=()=>{for(const d of document.querySelectorAll('dialog[open]'))d.close();draft=null;pick=null;rv=null;RX=RY=0;Z=1;k=-1};
 let routing=Promise.resolve();const route=()=>routing=routing.then(async()=>{const m=/^#b=([a-z0-9]{10})$/.exec(location.hash),id=m?.[1]||null;if(id===(VIEW?.id||null))return;
@@ -1363,20 +1363,22 @@ const shStep=(a,b,v,up,ring)=>{const m=q=>a[q]+(b[q]-a[q])*v;RX=m('RX');RY=m('RY
 const HAND={RX:0,RY:0,Z:1,BX:0,BY:0,BT:1};
 async function takeDown(id){if(busy||!shelved||document.querySelector('dialog[open]'))return;const me=id==='me',b=bookOn(id);b?.scrollIntoView({block:'nearest',inline:'nearest'});const r=b?.getBoundingClientRect(),keys=document.activeElement===b&&b.matches(':focus-visible');
   if(!me&&looks.get(id)?.gone){toast('That binder is not shared any more.');return $('frb').click()}
-  if(!me){history.pushState(null,'','#b='+id);await route();if(VIEW?.id!==id)return}else offShelf(id);
+  if(!me){history.pushState({shelf:1},'','#b='+id);await route();if(VIEW?.id!==id)return}else offShelf(id);
   if(!still&&r){busy=true;document.body.classList.add('flying');$('stage').classList.add('fly');const a=spineAt(r),ring=shRing();try{await bkRun(860,t=>{const u=ease3(clamp(t/.32,0,1)),v=ease3(clamp((t-.16)/.84,0,1));shStep(a,HAND,v,u*(1-v),ring);if(t>.6)document.body.classList.remove('flying')})}finally{document.body.classList.remove('flying');$('stage').classList.remove('fly');RX=RY=BX=BY=0;Z=BT=1;busy=false;render()}}
   if(keys)$('next').focus()}
 async function putBack(){if(shelved||busy||ghost||pick!=null||document.querySelector('dialog[open]'))return;if(draft)return toast('Save or cancel the cards you moved first.');if(k>=0){await turn(-1,-1);if(k>=0)return}
   const id=VIEW?VIEW.id:'me',b=bookOn(id),keys=document.activeElement?.matches?.(':focus-visible');$('title').blur();rv=null;
   if(b&&!still){busy=true;b.scrollIntoView({block:'nearest',inline:'nearest'});const r=b.getBoundingClientRect(),y=RY-Math.round(RY/360)*360,a={RX,RY:y,Z,BX:0,BY:0,BT:1},e=spineAt(r),ring=shRing();document.body.classList.add('flying');$('stage').classList.add('fly');$('shelf').classList.remove('behind');
     try{await bkRun(800,t=>{const v=ease3(clamp(t/.84,0,1)),u=1-ease3(clamp((t-.66)/.34,0,1));shStep(a,e,v,u*v,ring)})}finally{document.body.classList.remove('flying');$('stage').classList.remove('fly');busy=false;RX=RY=BX=BY=0;Z=BT=1}}
-  if(VIEW){history.pushState(null,'',location.pathname);await route()}else toShelf();if(keys)bookOn(id)?.focus()}
+  if(VIEW){history[history.state?.shelf?'replaceState':'pushState'](null,'',location.pathname);await route()}else toShelf();if(keys)bookOn(id)?.focus()}
 // a tap beside the closed binder. Same rules as beside the open one
 // (looser, though: on a phone the closed binder fills most of the screen, so the help text and the space beside the Open button count too)
 const offBinder=(x,y)=>{if(shelved||k>=0||busy||ghost||pick!=null||performance.now()-dlgAt<450||performance.now()-shutAt<350)return false;const near=(e,p)=>{const r=e.getBoundingClientRect();return r.width&&x>r.left-p&&x<r.right+p&&y>r.top-p&&y<r.bottom+p};
   return![...$('bind').querySelectorAll('.cover,.spine,.back')].some(e=>near(e,2))&&![...document.querySelectorAll('header button,header h1 input,footer button')].some(e=>near(e,8))};
 $('putb').onclick=()=>putBack();addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&k<0&&!shelved&&!document.querySelector('dialog[open]')&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();putBack()}});
 new ResizeObserver(()=>shelfFit()).observe($('shelf'));addEventListener('resize',()=>shelfFit());new ResizeObserver(()=>shelved&&shelfFit()).observe(document.querySelector('footer'));setTimeout(()=>paintShelf(),1500);
+// a binder picked in the app is marked in the browser's history, so a refresh starts at the shelf again. A link someone sent has no mark and opens its binder
+if(history.state?.shelf&&location.hash)history.replaceState(null,'',location.pathname);
 if(/^#b=[a-z0-9]{10}$/.test(location.hash))shMode(false);else shMode(true);shelfFit();
 
 /* ---------- sync between someone's own devices ---------- */
