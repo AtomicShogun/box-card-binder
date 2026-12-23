@@ -851,10 +851,10 @@ async function sharePic(o){const c=o.c,W=1600,H=900,cv=el('canvas',{width:W,heig
   const rr=(a,b,w,h,q)=>{x.beginPath();x.roundRect(a,b,w,h,q)},shadow=on=>{x.shadowColor=on?'#000000b0':'transparent';x.shadowBlur=on?38:0;x.shadowOffsetY=on?20:0};
   const cover=(i,a,b,w,h,q)=>{const iw=i.naturalWidth,ih=i.naturalHeight,z=Math.max(w/iw,h/ih);shadow(true);rr(a,b,w,h,q);x.fillStyle='#17181b';x.fill();shadow(false);x.save();rr(a,b,w,h,q);x.clip();x.drawImage(i,a+(w-iw*z)/2,b+(h-ih*z)/2,iw*z,ih*z);x.restore()};
   let L=84;const Rr=W-84;
-  if(card){const some=ph.length,h=c.land?(some?430:500):(some?680:720),w=c.land?h*88/63:h*63/88,cr=Math.min(w,h)*cor(c),cx=L+w/2+14,cy=H/2;x.save();x.translate(cx,cy);x.rotate(-.045);
+  if(card){const some=ph.length,h=c.land?(some?430:500):(some?680:720),w=c.land?h*88/63:h*63/88,cr=Math.min(w,h)*cor(c),cx=L+w/2+14,cy=H/2;if(o.hole)Object.assign(o.hole,{cx,cy,w,h,cr});else{x.save();x.translate(cx,cy);x.rotate(-.045);
     shadow(true);rr(-w/2+5,-h/2+6,w,h,cr);x.fillStyle='#a39c8d';x.fill();shadow(false);cover(card,-w/2,-h/2,w,h,cr);
     if(c.finish!=='matte'){rr(-w/2,-h/2,w,h,cr);const g=x.createLinearGradient(-w/2,-h/2,w/2,h/2);g.addColorStop(0,'#ffffff40');g.addColorStop(.32,'#ffffff00');g.addColorStop(.7,'#ffffff00');g.addColorStop(.84,'#ffffff24');g.addColorStop(1,'#ffffff00');x.fillStyle=g;x.fill()}
-    x.restore();L+=w+92}
+    x.restore()}L+=w+92}
   const w=Rr-L,info=[c.series,c.done&&'Finished '+day(c.done)].filter(Boolean),m=meta(c);x.textBaseline='alphabetic';
   const title=(size,max)=>{x.font=`700 ${size}px ${SF}`;return wrap(x,c.name,w,max)};
   if(ph.length){ // photos on top, one tidy block of text underneath
@@ -898,13 +898,15 @@ const cardUrl=p=>p.id?LINKS+'/c/'+p.id+'/'+(p.n>1?'?v='+p.n:''):HERE+'c/'+p.slug
 function paintL2(){if(lkBusy||!SH)return;const c=SH.c;$('lk').hidden=!!c.sample;lkErr('');if(c.pub){$('lkurl').value=$('lkopen').href=cardUrl(c.pub);$('lkup').textContent=c.pub.id?'Update page':'Make a new link';$('lkup').hidden=!LINKS;$('lkdel').hidden=!c.pub.id;$('lknote').textContent=c.pub.id?'The page is a snapshot. Press Update page after you change the card or the picture above.':'This page was published through GitHub and stays as it is. A new link is quicker to change or take down.';lkShow('done')}else lkShow(LINKS?'new':'off')}
 async function service(method,path,body,key){let r;try{r=await fetch(LINKS+path,{method,body,headers:key?{authorization:'Bearer '+key}:{}})}catch{throw new Error(navigator.onLine===false?'You are offline.':'The link service could not be reached. Try again in a minute.')}
   const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||'That did not work. Try again in a minute.');e.status=r.status;throw e}return j}
-async function packCard(o){const c=o.c,files=[['preview',await toBlob(await raster(o.blob,1600),.86)]],add=async(id,name,max)=>{const i=await pull(id);files.push([name,await toBlob(await raster(i,max),.84)])};
+async function packCard(o,say=()=>{}){const c=o.c,files=[['preview',await toBlob(await raster(o.blob,1600),.86)]],add=async(id,name,max)=>{const i=await pull(id);files.push([name,await toBlob(await raster(i,max),.84)])};
   await add(c.front,'front',1056);if(c.back)await add(c.back,'back',1056);let n=0;for(const p of (c.photos||[]).slice(0,8))await add(p,'build-'+(++n),1500);
+  // the turning card for Discord. Without it (no card in the picture, or it cannot be made here) the still picture is used
+  if(o.card){try{const m=await turnPic({c,card:true,photos:o.photos,notes:o.notes},{say:f=>say(`Making the turning preview ${Math.round(f*100)}%`)});if(m.size+files.reduce((a,f)=>a+f[1].size,0)<76e5)files.push(['motion',m])}catch(e){console.warn('no moving preview',e)}}
   const head=new TextEncoder().encode(JSON.stringify({card:{binder:cfg.title,name:c.name,meta:meta(c),series:c.series||'',done:c.done?day(c.done):'',notes:c.notes||'',link:okLink(c.link)?c.link:'',finish:c.finish,corner:cor(c),land:!!c.land},files:files.map(([name,b])=>({name,size:b.size}))})),size=new DataView(new ArrayBuffer(4));size.setUint32(0,head.length);
   const all=new Blob([size.buffer,head,...files.map(f=>f[1])]);if(all.size>8e6)throw new Error('This card is too large to share. Remove a build photo or two and try again.');return all}
 const keepPub=async(c,pub)=>{await db.doc('cards/'+c.id).update({pub});const live=cards.find(x=>x.id===c.id);if(live)live.pub=pub;c.pub=pub};
-async function publish(){const o=SH,c=o?.c;if(lkBusy||!c||!LINKS)return;if(!o.blob)return lkErr('The picture is still being made. Try again in a moment.');lkErr('');lkBusy=true;lkShow('busy');const say=t=>$('lkst').textContent=t;say('Getting the card ready');
-  try{const body=await packCard(o),was=c.pub?.id?c.pub:null;say('Uploading');let r;if(was)try{r={...await service('PUT','/api/cards/'+was.id,body,was.key),key:was.key}}catch(e){if(e.status!==404)throw e} // taken down elsewhere: make a new one
+async function publish(){const o=SH,c=o?.c;if(lkBusy||!c||!LINKS)return;lkErr('');lkBusy=true;lkShow('busy');const say=t=>$('lkst').textContent=t;say('Getting the card ready');
+  try{for(let t=0;!o.blob&&t<200;t++)await new Promise(r=>setTimeout(r,100));if(!o.blob)throw new Error('The picture could not be made. Close this and try again.');const body=await packCard({...o},say),was=c.pub?.id?c.pub:null;say('Uploading');let r;if(was)try{r={...await service('PUT','/api/cards/'+was.id,body,was.key),key:was.key}}catch(e){if(e.status!==404)throw e} // taken down elsewhere: make a new one
     if(!r)r=await service('POST','/api/cards',body);await keepPub(c,{id:r.id,key:r.key,n:r.n,at:Date.now()});lkBusy=false;paintL2();toast(was?'Page updated. Copy the link again for a fresh preview.':'Your link is ready.')}
   catch(e){lkBusy=false;paintL2();if(SH)lkErr(e.message||'The link could not be made.');else toast('The link could not be made. '+(e.message||''))}}
 $('lkpub').onclick=$('lkup').onclick=publish;
@@ -945,6 +947,69 @@ $('dpost').onclick=async()=>{const o=SH,c=o?.c,url=$('d-pick').value,to=$('d-pic
   catch(e){done();dErr(e.message||'The card could not be posted.')}};
 paintD();
 
+/* ---------- moving previews ---------- */
+const{turnPic,ripplePic}=(()=>{
+// one card face as a flat picture, corners cut
+const flat=(w,h,cr,paint)=>{const c=el('canvas',{width:Math.round(w),height:Math.round(h)}),x=c.getContext('2d');x.imageSmoothingQuality='high';x.beginPath();x.roundRect(0,0,w,h,cr);x.clip();paint(x);return c};
+const fill=(x,i,w,h)=>{const iw=i.naturalWidth||i.width,ih=i.naturalHeight||i.height,z=Math.max(w/iw,h/ih);x.drawImage(i,(w-iw*z)/2,(h-ih*z)/2,iw*z,ih*z)};
+const plainBack=(x,c,w,h,logo)=>{const p=w*.09,g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'#c6bfb0');g.addColorStop(1,'#b3ac9d');x.fillStyle=g;x.fillRect(0,0,w,h);let y=p;x.textBaseline='alphabetic';
+  if(logo){const mh=h*.2,mw=w-2*p,z=Math.min(mw/logo.naturalWidth,mh/logo.naturalHeight),a=logo.naturalWidth*z,b=logo.naturalHeight*z;if(pale(logo)){x.shadowColor='#000c';x.shadowBlur=5}x.drawImage(logo,(w-a)/2,y+(mh-b)/2,a,b);x.shadowColor='transparent';y+=mh+w*.05}
+  x.fillStyle='#2b2822';const s=w*.082;x.font=`700 ${s}px ${SF}`;for(const l of wrap(x,c.name,w-2*p,3)){y+=s*1.1;x.fillText(l,p,y)}y+=s*.5;x.font=`500 ${s*.62}px ${SF}`;
+  for(const t of [meta(c),!logo&&c.series,c.done&&'Finished '+day(c.done)].filter(Boolean)){x.fillStyle='#2b282255';x.fillRect(p,y,w-2*p,1.5);x.fillStyle='#2b2822';y+=s*.95;x.fillText(wrap(x,t,w-2*p,1)[0],p,y);y+=s*.4}};
+// draws the card at one angle (radians) onto its own small canvas: real perspective, real thickness
+const F3=3.4;function turned(out,front,back,w,h,cr,a,finish,T=9){const x=out.getContext('2d'),W=out.width,H=out.height,cs=Math.cos(a),sn=Math.sin(a),f=F3*h;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);x.translate(W/2,H/2);x.imageSmoothingQuality='high';
+  const pt=(X,Y,Z)=>{const s=f/(f-(-X*sn+Z*cs));return[(X*cs+Z*sn)*s,Y*s]};
+  const edge=[];for(const[qx,qy,b]of[[1,-1,-90],[1,1,0],[-1,1,90],[-1,-1,180]])for(let i=0;i<=8;i++){const r=(b+i*11.25)*Math.PI/180;edge.push([qx*(w/2-cr)+Math.cos(r)*cr,qy*(h/2-cr)+Math.sin(r)*cr])}
+  const outline=Z=>{x.beginPath();edge.forEach(([X,Y],i)=>{const p=pt(X,Y,Z);i?x.lineTo(...p):x.moveTo(...p)});x.closePath()};
+  const show=cs>=0,near=show?T/2:-T/2;for(let i=0;i<=8;i++){const Z=-near+2*near*i/8;outline(Z);x.fillStyle=i%2?'#b9b2a2':'#a39c8d';x.fill();x.strokeStyle=x.fillStyle;x.lineWidth=.8;x.stroke()}
+  const img=show?front:back;x.save();outline(near);x.clip();
+  if(Math.abs(cs)>.012){const l=pt(-w/2,0,near)[0],r=pt(w/2,0,near)[0],lo=Math.floor(Math.min(l,r)),hi=Math.ceil(Math.max(l,r)),zx=img.width/w;
+    const at=px=>{const Z=near;return(px*(f-Z*cs)-f*Z*sn)/(f*cs-px*sn)}; // which part of the card sits under this column
+    for(let p=lo;p<hi;p++){let u=at(p),v=at(p+1);const c=(u+v)/2;if(c<-w/2||c>w/2)continue;const s=f/(f-(-c*sn+near*cs));let m=(show?u:-u)+w/2,n=(show?v:-v)+w/2;if(n<m)[m,n]=[n,m];m=clamp(m*zx,0,img.width-.5);n=clamp(n*zx,m+.5,img.width);x.drawImage(img,m,0,n-m,img.height,p,-h/2*s,1.6,h*s)}}
+  // light: darker as it turns away, with a gleam that slides across
+  x.fillStyle=`rgba(0,0,0,${(1-Math.abs(cs))*.5})`;x.fillRect(-W/2,-H/2,W,H);
+  if(finish!=='matte'){const q=Math.atan(Math.tan(a))/(Math.PI/2),c=q*w*1.5,k=finish==='holo'?.5:.42,g=x.createLinearGradient(c-w*.42,-h*.25,c+w*.42,h*.25);g.addColorStop(0,'#ffffff00');g.addColorStop(.5,`rgba(255,255,255,${k*Math.min(1,Math.abs(q)*3)})`);g.addColorStop(1,'#ffffff00');x.fillStyle=g;x.fillRect(-W/2,-H/2,W,H);
+    const s=Math.max(0,1-Math.abs(q)*4);if(s>0&&show){const e=x.createLinearGradient(-w/2,-h/2,w/2,h/2);e.addColorStop(0,`rgba(255,255,255,${.25*s})`);e.addColorStop(.32,'#ffffff00');e.addColorStop(.7,'#ffffff00');e.addColorStop(.84,`rgba(255,255,255,${.14*s})`);e.addColorStop(1,'#ffffff00');x.fillStyle=e;x.fillRect(-W/2,-H/2,W,H)}}
+  x.restore()}
+// joins WebP pictures into one looping WebP. Each frame: { blob, x, y, w, h, ms }, x and y even
+async function loopWebp(W,H,frames){const parts=[],u32=n=>new Uint8Array([n&255,n>>8&255,n>>16&255,n>>>24&255]),u24=n=>u32(n).slice(0,3),cc=t=>new TextEncoder().encode(t);let size=4;
+  const chunk=(t,...d)=>{const n=d.reduce((a,b)=>a+b.length,0),o=[cc(t),u32(n),...d,...(n&1?[new Uint8Array(1)]:[])];size+=8+n+(n&1);return o};
+  parts.push(...chunk('VP8X',new Uint8Array([2,0,0,0]),u24(W-1),u24(H-1)),...chunk('ANIM',new Uint8Array(4),new Uint8Array(2)));
+  for(const f of frames){const b=new Uint8Array(await f.blob.arrayBuffer()),v=new DataView(b.buffer),keep=[];if(String.fromCharCode(...b.slice(8,12))!=='WEBP')throw new Error('no webp');
+    for(let i=12;i+8<=b.length;){const t=String.fromCharCode(...b.slice(i,i+4)),n=v.getUint32(i+4,true),e=i+8+n+(n&1);if(t==='VP8 '||t==='VP8L'||t==='ALPH')keep.push(b.slice(i,Math.min(e,b.length)));i=e}
+    parts.push(...chunk('ANMF',u24(f.x/2),u24(f.y/2),u24(f.w-1),u24(f.h-1),u24(f.ms),new Uint8Array([2]),...keep))}
+  return new Blob([cc('RIFF'),u32(size),cc('WEBP'),...parts],{type:'image/webp'})}
+// Safari cannot save WebP, so iPhones and iPads fetch a small encoder the first time (vendor/webp, from the jSquash project)
+let enc=null;const webpOf=async(c,q)=>{if(!enc){const b=await new Promise(y=>c.toBlob(y,'image/webp',q));if(b?.type==='image/webp')return b;
+    enc=(async()=>{const at=new URL('vendor/webp/',document.baseURI).href,make=(await import(at+'webp_enc.js')).default;return make({noInitialRun:true,locateFile:f=>at+f})})();enc.catch(()=>enc=null)}
+  const m=await enc,d=c.getContext('2d').getImageData(0,0,c.width,c.height),o=m.encode(d.data,c.width,c.height,{quality:q*100,target_size:0,target_PSNR:0,method:2,sns_strength:50,filter_strength:60,filter_sharpness:0,filter_type:1,partitions:0,segments:4,pass:1,show_compressed:0,preprocessing:0,autofilter:0,partition_limit:0,alpha_compression:1,alpha_filtering:1,alpha_quality:100,lossless:0,exact:0,image_hint:0,emulate_jpeg_size:0,thread_level:0,low_memory:0,near_lossless:100,use_delta_palette:0,use_sharp_yuv:0});
+  if(!o)throw new Error('The moving picture could not be made.');await new Promise(r=>setTimeout(r));return new Blob([o],{type:'image/webp'})};
+const goOn=(o,f)=>{if(o.stop?.()){const e=new Error('stopped');e.stopped=true;throw e}o.say?.(f)};
+
+// the card turns once, slowly, lingers on its back, and rests on the front
+async function turnPic(o,opt={}){const c=o.c,OW=opt.w||1200,OH=OW*9/16,Z=OW/1600,ms=opt.ms||50,secs=opt.secs||5.2,rest=opt.rest||1800,hole={},still=await load(URL.createObjectURL(await sharePic({...o,hole})));
+  const{cx,cy,w,h,cr}=hole,[fi,bi]=await Promise.all([pull(c.front),c.back?pull(c.back):null]);let logo=null;if(!bi&&c.series)logo=await new Promise(r=>{withLogo(c.series,i=>r(i.className==='poster'?null:i));setTimeout(()=>r(null),4000);if(!logoOf(c.series))r(null)});
+  const front=flat(w,h,cr,x=>fill(x,fi,w,h)),back=flat(w,h,cr,x=>bi?fill(x,bi,w,h):plainBack(x,c,w,h,logo));
+  const card=el('canvas',{width:Math.ceil(w*1.3),height:Math.ceil(h*1.3)}),even=n=>2*Math.round(n/2),X=Math.max(0,even((cx-w*.62-60)*Z)),Y=Math.max(0,even((cy-h*.6-50)*Z)),X2=Math.min(OW,even((cx+w*.62+30)*Z)),Y2=Math.min(OH,even((cy+h*.6+80)*Z));
+  const full=el('canvas',{width:OW,height:OH}),fx=full.getContext('2d',{alpha:false}),part=el('canvas',{width:X2-X,height:Y2-Y}),px=part.getContext('2d',{alpha:false});
+  const paint=(g,ox,oy,a)=>{turned(card,front,back,w,h,cr,a,c.finish);g.setTransform(1,0,0,1,0,0);g.imageSmoothingQuality='high';g.drawImage(still,-ox,-oy,OW,OH);g.setTransform(Z,0,0,Z,cx*Z-ox,cy*Z-oy);g.rotate(-.045);g.shadowColor='#000000b8';g.shadowBlur=34*Z*2;g.shadowOffsetY=20*Z;g.drawImage(card,-card.width/2,-card.height/2);g.shadowColor='transparent'};
+  paint(fx,0,0,0);const frames=[{blob:await webpOf(full,.92),x:0,y:0,w:OW,h:OH,ms:rest}],N=Math.round(secs*1000/ms);
+  for(let i=1;i<N;i++){const t=i/N,a=2*Math.PI*t-.46*Math.sin(4*Math.PI*t);goOn(opt,t);paint(px,X,Y,a);frames.push({blob:await webpOf(part,opt.q||.82),x:X,y:Y,w:X2-X,h:Y2-Y,ms})}
+  return loopWebp(OW,OH,frames)}
+
+// binder: the fanned cards turn a little, one after another, like a hand running along them
+async function ripplePic(doc,opt={}){const W=1200,H=630,OW=opt.w||1200,OH=Math.round(OW*H/W),Z=OW/W,ms=opt.ms||50,N=Math.round((opt.secs||4)*1000/ms),bg=await roomImg().catch(()=>null);await document.fonts.load('700 60px "Public Sans"').catch(()=>{});
+  const st=el('canvas',{width:W,height:H}),x=st.getContext('2d');x.fillStyle='#3b2016';x.fillRect(0,0,W,H);x.imageSmoothingQuality='high';if(bg)x.drawImage(bg,0,0,W,H);x.fillStyle='#140b0a99';x.fillRect(0,0,W,H);x.textAlign='center';x.fillStyle='#fff';let z=66;while(z>34&&(x.font=`700 ${z}px ${SF}`,x.measureText(doc.title).width>W-120))z-=2;x.fillText(doc.title,W/2,532);x.fillStyle='#f3e4d3';x.font=`500 32px ${SF}`;x.fillText([doc.name,`${doc.count} ${doc.count===1?'card':'cards'}`].filter(Boolean).join('   '),W/2,584,W-120);
+  const list=doc.cards.slice(0,5),n=list.length,C=await Promise.all(list.map(async(c,i)=>{const h=c.land?250:360,w=c.land?h*88/63:h*63/88,t=i-(n-1)/2,cr=Math.min(w,h)*c.corner,im=await pull(c.front),k=1.5;return{w,h,cr,t,finish:c.finish,f:flat(w*k,h*k,cr*k,g=>fill(g,im,w*k,h*k)),cv:el('canvas',{width:Math.ceil(w*k*1.3),height:Math.ceil(h*k*1.3)}),k}}));
+  const TH=2*Math.round(516*Z/2),full=el('canvas',{width:OW,height:OH}),part=el('canvas'),even=n=>2*Math.round(n/2);
+  // only the stretch with moving cards is drawn again, so most of each picture is never repeated
+  const draw=(cv,p,ox=0)=>{const g=cv.getContext('2d',{alpha:false});g.setTransform(1,0,0,1,0,0);g.imageSmoothingQuality='high';g.drawImage(st,-ox,0,OW,OH);
+    C.forEach((c,i)=>{const d=((p*1.55-.12-i*.17)),b=d>0&&d<.62?Math.sin(Math.PI*d/.62)**2:0,s=d>0&&d<.62?Math.sin(2*Math.PI*d/.62):0;const X=(W/2+c.t*205)*Z,R=(c.w*.72+c.h*.1+46)*Z;if(X+R<ox||X-R>ox+cv.width)return;if(c.s!==s){turned(c.cv,c.f,c.f,c.w*c.k,c.h*c.k,c.cr*c.k,-s*.62,c.finish,6);c.s=s}g.setTransform(Z,0,0,Z,X-ox,(245+Math.abs(c.t)*16-b*20)*Z);g.rotate(c.t*.075);g.shadowColor='#000000b0';g.shadowBlur=26*Z*1.5;g.shadowOffsetY=(12+b*10)*Z;g.drawImage(c.cv,-c.cv.width/c.k/2,-c.cv.height/c.k/2,c.cv.width/c.k,c.cv.height/c.k);g.shadowColor='transparent'})};
+  const live=p=>C.filter((c,i)=>{const d=p*1.55-.12-i*.17;return d>0&&d<.62}).map(c=>[(W/2+c.t*205-c.w*.72-c.h*.1-46)*Z,(W/2+c.t*205+c.w*.72+c.h*.1+46)*Z]);
+  draw(full,0);const frames=[{blob:await webpOf(full,.92),x:0,y:0,w:OW,h:OH,ms:1200}];let was=[];
+  for(let i=1;i<N;i++){await opt.wait?.();goOn(opt,i/N);const now=live(i/N),all=[...now,...was];was=now;if(!all.length){frames.at(-1).ms+=ms;continue}const a=Math.max(0,even(Math.min(...all.map(r=>r[0])))),b=Math.min(OW,even(Math.max(...all.map(r=>r[1]))));part.width=b-a;part.height=TH;draw(part,i/N,a);frames.push({blob:await webpOf(part,opt.q||.8),x:a,y:0,w:b-a,h:TH,ms})}return loopWebp(OW,OH,frames)}
+return{turnPic,ripplePic}})();
+
 /* ---------- shared binders and friends ---------- */
 // Sharing puts a view-only copy of the binder online and keeps it current. The private key that allows changes stays on this device and in its backups.
 const okId=i=>/^[a-z0-9]{10}$/.test(i),okShare=s=>s&&okId(s.id)&&/^[a-z0-9]{32}$/.test(s.key)?{id:s.id,key:s.key,name:String(s.name||'').slice(0,40),photos:s.photos!==false,notes:!!s.notes,n:+s.n||0,sig:'',at:+s.at||0}:null;
@@ -970,15 +1035,20 @@ const soon=(ms=3000)=>{if(!SHARE||syClash)return;clearTimeout(syT);syT=setTimeou
 const say=t=>{syMsg=t;paintShare2()};
 async function sync(force){if(!SHARE||!db||!loaded||!cfgOk||!LINKS)return;if(syBusy){syAgain=true;return}syBusy=true;syAgain=false;let retry=0;
   const job=async()=>{const s=await once('share/main');if(!s){SHARE=null;return}
-    const lost=new Set(),key=s.key,U='/api/binders/'+s.id;let b=bundle(s,lost),sig=mark(JSON.stringify(b.doc));if(sig===s.sig&&!force)return say('');
-    if(!s.n)say('Getting your binder ready');else say('Updating');
+    const lost=new Set(),key=s.key,U='/api/binders/'+s.id;let b=bundle(s,lost),sig=mark(JSON.stringify(b.doc));const topOf=d=>JSON.stringify([d.title,d.name,d.cards.length,d.cards.slice(0,5).map(c=>[c.front,c.corner])]),same=sig===s.sig&&!force;if(same&&s.mv===mark(topOf(b.doc)))return say('');
+    if(!s.n)say('Getting your binder ready');else if(!same)say('Updating');
     const at=await service('GET',U+'/files',null,key);if(at.n!==s.n&&!force){syClash=true;return say('This binder was also updated from another device, so this one has stopped sharing its changes.')}
     const have=new Set(at.files),todo=[...b.files].filter(([f])=>!have.has(f));let n=0;
     const send=async(name,blob)=>{for(let t=0;;t++)try{return await service('PUT',U+'/files/'+name,blob,key)}catch(e){if(e.status!==429||t>3||/tomorrow/.test(e.message))throw e;await new Promise(r=>setTimeout(r,15000))}};
     const lane=async()=>{for(let t;t=todo.shift();){const[f,max]=t;let p;try{p=await small(f,max)}catch{lost.add(f);continue}await send(f,p);n++;if(b.files.size>1)say(`${s.n?'Updating':'Sharing'} photo ${n} of ${n+todo.length}`)}};
     await Promise.all([lane(),lane(),lane()]);if(lost.size)b=bundle(s,lost);
-    const top=JSON.stringify([b.doc.title,b.doc.name,b.doc.cards.length,b.doc.cards.slice(0,5).map(c=>[c.front,c.corner])]),pv='p'+mark(top);if(!have.has(pv))await send(pv,await preview(b.doc));
-    const done=await service('PUT',U,JSON.stringify({base:force?at.n:s.n,binder:{...b.doc,preview:pv}}),key);const now=await once('share/main');if(now?.id===s.id){SHARE={...SHARE,...now,n:done.n,at:done.at,sig};await keepShare({n:done.n,at:done.at,sig})}syClash=false;say('')};
+    const top=topOf(b.doc),tm=mark(top),pv='p'+tm,mv='mv-'+tm;let v=s.n;const put=async motion=>{const done=await service('PUT',U,JSON.stringify({base:force&&v===s.n?at.n:v,binder:{...b.doc,preview:pv,motion}}),key),now=await once('share/main');v=done.n;if(now?.id===s.id){SHARE={...SHARE,...now,n:done.n,at:done.at,sig};await keepShare({n:done.n,at:done.at,sig,...(motion?{mv:tm}:{})})}syClash=false};
+    if(!have.has(pv))await send(pv,await preview(b.doc));
+    if(!same)await put(have.has(mv)?mv:null);
+    // the moving picture for Discord links comes second, so friends never wait for it. A new change stops it, and it starts over after that
+    if(b.doc.cards.length&&s.mv!==tm&&!have.has(mv)){say('Up to date. Making the moving picture for Discord links.');let m=null;try{m=await ripplePic({title:b.doc.title,name:b.doc.name,count:b.doc.cards.length,cards:b.doc.cards},{stop:()=>syAgain||!SHARE,wait:async()=>{while($('sh').open&&!syAgain&&SHARE)await new Promise(r=>setTimeout(r,300))}})}catch(e){if(e.stopped)return;console.warn('no moving preview',e)}
+      if(m&&m.size<38e5){await send(mv,m);await put(mv)}else await keepShare({mv:tm})}
+    else if(s.mv!==tm)await keepShare({mv:tm});say('')};
   try{navigator.locks?await navigator.locks.request('binder-share',job):await job()}
   catch(e){if(e.status===404){await db.doc('share/main').delete();SHARE=null;say('');toast('Your shared binder is no longer online. Share it again to get a new link.')}
     else if(e.status===409){syClash=true;say('This binder was also updated from another device, so this one has stopped sharing its changes.')}

@@ -38,6 +38,10 @@ Type a friend's link or code under **Friends** to keep their binder in the list,
 
 Each shared binder has its own small database in the Worker (`SharedBinder` in `service/worker.js`). The admin page at `/admin` lists them and can remove them.
 
+## Moving previews in Discord
+
+A shared card turns in the Discord preview, and a shared binder's cards tilt one after another. The pictures are made on the device of the person who shares, as animated WebP, and only Discord gets them; other apps show the still picture. Browsers that cannot save WebP (Safari) load a small encoder from `vendor/webp` the first time.
+
 ## Post cards to Discord
 
 Open a card, choose **Share card**, and connect a channel with its webhook URL (in Discord: **Server Settings**, **Integrations**, **Webhooks**). Cards then post as an embed with the picture and kit details. Webhook URLs are kept only in that browser and are not included in backups. Treat one like a password: never put it in this repository.

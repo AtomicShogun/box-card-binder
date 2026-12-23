@@ -2,8 +2,8 @@ import { DurableObject } from 'cloudflare:workers';
 /* Card links and shared binders for Box card binder: stores what people choose to share, and serves it to anyone with the link.
    Shared binders each have a small database of their own (SharedBinder below); Registry keeps the totals.
    One card is two entries in storage: m:<id> (details) and f:<id> (its pictures, packed one after another). */
-const MB = 1048576, MAX_CARD = 8 * MB, MAX_DETAILS = 24000, MAX_FILES = 11, PER_PERSON = 20, PER_DAY = 200;
-const NAME = /^(front|back|preview|build-[1-8])$/, ID = /^[a-z0-9]{10}$/;
+const MB = 1048576, MAX_CARD = 8 * MB, MAX_DETAILS = 24000, MAX_FILES = 12, PER_PERSON = 20, PER_DAY = 200;
+const NAME = /^(front|back|preview|motion|build-[1-8])$/, ID = /^[a-z0-9]{10}$/;
 const text = v => new TextEncoder().encode(v);
 const hash = async v => [...new Uint8Array(await crypto.subtle.digest('SHA-256', text(v)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
@@ -51,7 +51,7 @@ async function owner(request, env, id) {
   if (!same(await hash(bearer(request)), m.key)) throw new Refuse(403, 'Only the device that shared this card can change it.'); return m;
 }
 /* ---------- shared binders ---------- */
-const PHOTO = 2 * MB, BINDER = 200 * MB, EVERYTHING = 4400 * MB, DAILY = 400 * MB, LIST = 1.5 * MB, CARDS_MAX = 600, NEW_PER_DAY = 6, NEW_ALL = 60, FILE = /^[\w-]{1,64}$/;
+const PHOTO = 2 * MB, MOTION = 4 * MB, BINDER = 200 * MB, EVERYTHING = 4400 * MB, DAILY = 400 * MB, LIST = 1.5 * MB, CARDS_MAX = 600, NEW_PER_DAY = 6, NEW_ALL = 60, FILE = /^[\w-]{1,64}$/;
 const FULL = 'Shared binders have run out of room for now. Your binder on this device is not affected.';
 const pick = (v, list) => list.includes(v) ? v : list[0], num = (v, a, b, d) => typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
 // keeps only the known parts of a binder, each in its expected shape
@@ -63,7 +63,7 @@ function tidy(d) {
     const name = str(c?.name, 120).trim(), front = file(c?.front), pos = c?.pos; if (!name || !front || !Number.isInteger(pos) || pos < 0 || pos >= 9000 || spots.has(pos) || !FILE.test(c.id) || ids.has(c.id)) throw bad(); spots.add(pos); ids.add(c.id);
     return { id: c.id, pos, name, grade: str(c.grade, 30), scale: str(c.scale, 20), series: str(c.series, 120), done: /^\d{4}-\d{2}-\d{2}$/.test(c.done) ? c.done : '', finish: pick(c.finish, ['gloss', 'matte', 'holo']), notes: str(c.notes, 4000), link: /^https:\/\/[^\s"<>]{3,800}$/.test(c.link) ? c.link : '', land: !!c.land, corner: num(c.corner, 0, .15, .048), front, back: file(c.back), photos: (Array.isArray(c.photos) ? c.photos : []).slice(0, 8).map(file).filter(Boolean) };
   });
-  const binder = { title: str(d.title, 50).trim() || 'Box card binder', name: str(d.name, 40).trim(), fabric: pick(d.fabric, ['Charcoal', 'Red', 'Navy', 'Olive', 'Gray']), cover: d.cover?.id ? { id: file(d.cover.id), fit: pick(d.cover.fit, ['frame', 'full']) } : null, preview: file(d.preview),
+  const binder = { title: str(d.title, 50).trim() || 'Box card binder', name: str(d.name, 40).trim(), fabric: pick(d.fabric, ['Charcoal', 'Red', 'Navy', 'Olive', 'Gray']), cover: d.cover?.id ? { id: file(d.cover.id), fit: pick(d.cover.fit, ['frame', 'full']) } : null, preview: file(d.preview), motion: file(d.motion),
     label: l && typeof l === 'object' ? { a: str(l.a, 40), b: str(l.b, 60), pen: pick(l.pen, pens), ink: (Array.isArray(l.ink) ? l.ink : []).filter(k => typeof k?.d === 'string' && /^M[\d. L-]+$/.test(k.d)).map(k => ({ d: k.d, c: pick(k.c, pens) })) } : null, cards };
   return { binder, files };
 }
@@ -143,12 +143,12 @@ async function binders(request, env, url, p, get) { // everything under /api/bin
       const v = await b.read(); if (!v) throw new Refuse(404, 'This binder is not shared any more.');
       if (url.searchParams.has('brief')) return json({ n: v.n, at: v.at, title: v.binder.title, name: v.binder.name, fabric: v.binder.fabric, ids: v.binder.cards.map(c => c.id) }); return json({ n: v.n, at: v.at, ...v.binder });
     }
-    if (request.method === 'PUT' && m[3]) { const k = await key(); if (!FILE.test(m[3])) throw new Refuse(400, 'That is not a picture.'); const u = await body(request, PHOTO), type = kind(u); if (!type || u.length < 100) throw new Refuse(415, 'Only JPEG, PNG and WebP pictures can be shared.'); told(await b.putFile(k, m[3], type, u.buffer)); return json({ ok: true }); }
+    if (request.method === 'PUT' && m[3]) { const k = await key(); if (!FILE.test(m[3])) throw new Refuse(400, 'That is not a picture.'); const u = await body(request, m[3].startsWith('mv-') ? MOTION : PHOTO), type = kind(u); if (!type || u.length < 100) throw new Refuse(415, 'Only JPEG, PNG and WebP pictures can be shared.'); told(await b.putFile(k, m[3], type, u.buffer)); return json({ ok: true }); }
     if (request.method === 'PUT' && !m[2]) { const k = await key(); let d; try { d = JSON.parse(new TextDecoder().decode(await body(request, LIST))); } catch (e) { throw e instanceof Refuse ? e : new Refuse(400, 'That is not a binder.'); } const { binder, files } = tidy(d.binder), a = told(await b.publish(k, d.base, binder, [...files])); return json({ n: a.n, at: a.at }); }
     if (request.method === 'DELETE' && !m[2]) { told(await b.stop(await key())); return json({ ok: true }); }
   }
   if (get && (m = /^\/b\/([a-z0-9]+)\/?$/.exec(p)) && ID.test(m[1])) {
-    const v = await at(m[1]).read(); if (!v) throw new Refuse(404, 'binder'); const b = v.binder, app = env.APP_URL, go = `${app}#b=${m[1]}`, t = esc(b.title), n = b.cards.length, d = esc(`${b.name ? b.name + '’s binder' : 'A 3D card binder'} with ${n} ${n === 1 ? 'card' : 'cards'}. Open it to flip through.`), pic = b.preview ? `${url.origin}/api/binders/${m[1]}/files/${b.preview}` : app + 'icons/preview.jpg';
+    const v = await at(m[1]).read(); if (!v) throw new Refuse(404, 'binder'); const b = v.binder, app = env.APP_URL, go = `${app}#b=${m[1]}`, t = esc(b.title), n = b.cards.length, d = esc(`${b.name ? b.name + '’s binder' : 'A 3D card binder'} with ${n} ${n === 1 ? 'card' : 'cards'}. Open it to flip through.`), show = moving(request) && b.motion || b.preview, pic = show ? `${url.origin}/api/binders/${m[1]}/files/${show}` : app + 'icons/preview.jpg';
     return new Response(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>${t}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${d}"><meta name="theme-color" content="#d9302a">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Box card binder"><meta property="og:title" content="${t}"><meta property="og:description" content="${d}"><meta property="og:url" content="${url.origin}/b/${m[1]}">
@@ -212,13 +212,15 @@ const drop = (env, id) => Promise.all([env.CARDS.delete('m:' + id), env.CARDS.de
 const guard = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' };
 const json = (v, status = 200, more = {}) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...guard, ...more } });
 
-function page(env, url, id, m) {
+// Discord plays a moving picture; other apps would show it frozen or not at all, so they get the still one
+const moving = request => /discordbot/i.test(request.headers.get('user-agent') || '');
+function page(env, url, id, m, move) {
   const app = env.APP_URL, t = esc(m.name), here = `${url.origin}/c/${id}/`, d = esc([[m.meta, m.series].filter(Boolean).join(', '), m.done && 'Finished ' + m.done].filter(Boolean).join('. ')), from = new URL(app).origin;
   return new Response(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>${t}</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="${d}"><meta name="theme-color" content="#d9302a">
 <meta property="og:type" content="website"><meta property="og:site_name" content="${esc(m.binder || 'Box card binder')}"><meta property="og:title" content="${t}"><meta property="og:description" content="${d}"><meta property="og:url" content="${here}">
-<meta property="og:image" content="${here}preview?v=${m.n}"><meta property="og:image:type" content="${m.files.preview.type}"><meta property="og:image:width" content="1600"><meta property="og:image:height" content="900"><meta property="og:image:alt" content="${t}"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="${here}${move ? 'motion.webp' : 'preview'}?v=${m.n}"><meta property="og:image:type" content="${(move ? m.files.motion : m.files.preview).type}"><meta property="og:image:width" content="${move ? 1200 : 1600}"><meta property="og:image:height" content="${move ? 675 : 900}"><meta property="og:image:alt" content="${t}"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${app}icons/icon-192.png"><link rel="stylesheet" href="${app}vendor/fonts.css"><link rel="stylesheet" href="${app}card.css"></head>
 <body><noscript><img src="preview" alt="${t}" style="width:100%"></noscript><script src="${app}card.js"></script></body></html>`,
     { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', ...guard, 'content-security-policy': `default-src 'none'; script-src ${from}; style-src ${from} 'unsafe-inline'; font-src ${from}; img-src 'self' ${from}; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` } });
@@ -254,9 +256,9 @@ async function route(request, env) {
   if (get && (m = /^\/c\/([a-z0-9]+)(?:\/([a-z0-9.-]*))?$/.exec(p)) && ID.test(m[1])) {
     if (m[2] === undefined) return Response.redirect(`${url.origin}/c/${m[1]}/${url.search}`, 301);
     const c = await env.CARDS.get('m:' + m[1], 'json'); if (!c) throw new Refuse(404, 'gone');
-    if (m[2] === '') return page(env, url, m[1], c);
+    if (m[2] === '') return page(env, url, m[1], c, moving(request) && !!c.files.motion);
     if (m[2] === 'card.json') { const { files, key, at, n, ...d } = c, v = k => files[k] ? `${k}?v=${n}` : null; const sr = seriesOf(d.series); return json({ ...d, ...(sr && sr[3] !== '-' ? { logo: '/logo/' + sr[0] + '?v=2' } : {}), home: env.APP_URL, front: v('front'), back: v('back'), photos: Object.keys(files).filter(k => k.startsWith('build-')).map(v) }); }
-    const f = c.files[m[2]]; if (!f) throw new Refuse(404, 'gone');
+    const f = c.files[m[2] === 'motion.webp' ? 'motion' : m[2]]; if (!f) throw new Refuse(404, 'gone');
     const all = await env.CARDS.get('f:' + m[1], 'arrayBuffer'); if (!all) throw new Refuse(404, 'gone');
     return new Response(new Uint8Array(all, f.off, f.size), { headers: { 'content-type': f.type, 'cache-control': url.searchParams.get('v') === String(c.n) ? 'public, max-age=86400' : 'public, max-age=60', ...guard, 'content-security-policy': "default-src 'none'" } });
   }
