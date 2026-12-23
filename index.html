@@ -1015,19 +1015,27 @@ async function ripplePic(doc,opt={}){const W=1200,H=630,OW=opt.w||1200,OH=Math.r
   const draw=(cv,p,ox=0)=>{const g=cv.getContext('2d',{alpha:false});g.setTransform(1,0,0,1,0,0);g.imageSmoothingQuality='high';g.drawImage(st,-ox,0,OW,OH);
     C.forEach((c,i)=>{const d=((p*1.55-.12-i*.17)),b=d>0&&d<.62?Math.sin(Math.PI*d/.62)**2:0,s=d>0&&d<.62?Math.sin(2*Math.PI*d/.62):0;const X=(W/2+c.t*205)*Z,R=(c.w*.72+c.h*.1+46)*Z;if(X+R<ox||X-R>ox+cv.width)return;if(c.s!==s){turned(c.cv,c.f,c.f,c.w*c.k,c.h*c.k,c.cr*c.k,-s*.62,c.finish,6);c.s=s}g.setTransform(Z,0,0,Z,X-ox,(245+Math.abs(c.t)*16-b*20)*Z);g.rotate(c.t*.075);g.shadowColor='#000000b0';g.shadowBlur=26*Z*1.5;g.shadowOffsetY=(12+b*10)*Z;g.drawImage(c.cv,-c.cv.width/c.k/2,-c.cv.height/c.k/2,c.cv.width/c.k,c.cv.height/c.k);g.shadowColor='transparent'})};
   const live=p=>C.filter((c,i)=>{const d=p*1.55-.12-i*.17;return d>0&&d<.62}).map(c=>[(W/2+c.t*205-c.w*.72-c.h*.1-46)*Z,(W/2+c.t*205+c.w*.72+c.h*.1+46)*Z]);
-  draw(full,0);const frames=[{blob:await webpOf(full,.92),x:0,y:0,w:OW,h:OH,ms:1200}];let was=[];
-  for(let i=1;i<N;i++){await opt.wait?.();goOn(opt,i/N);const now=live(i/N),all=[...now,...was];was=now;if(!all.length){frames.at(-1).ms+=ms;continue}const a=Math.max(0,even(Math.min(...all.map(r=>r[0])))),b=Math.min(OW,even(Math.max(...all.map(r=>r[1]))));part.width=b-a;part.height=TH;draw(part,i/N,a);frames.push({blob:await webpOf(part,opt.q||.8),x:a,y:0,w:b-a,h:TH,ms})}return loopWebp(OW,OH,frames)}
+  // which stretch each step redraws
+  const plan=[];let was=[];for(let i=1;i<N;i++){const now=live(i/N),all=[...now,...was];was=now;if(!all.length){plan.push(null);continue}const a=Math.max(0,even(Math.min(...all.map(r=>r[0])))),b=Math.min(OW,even(Math.max(...all.map(r=>r[1]))));plan.push([i/N,a,b-a])}
+  const shot=async([p,a,w],q)=>{part.width=w;part.height=TH;draw(part,p,a);return webpOf(part,q)};
+  draw(full,0);const first=await webpOf(full,.92),busy=plan.filter(Boolean),max=opt.max||24e5;
+  // detailed box art makes big files: try a few steps, and lower the quality of the moving ones until it all fits
+  const wide=l=>l.reduce((a,t)=>a+t[2],0),tries=[.1,.3,.5,.7,.9].map(f=>busy[Math.floor(busy.length*f)]).filter(Boolean);let q=.8;
+  for(let k=0;tries.length&&k<4;k++){goOn(opt,0);let n=0;for(const t of tries)n+=(await shot(t,q)).size;const r=(first.size+n/wide(tries)*wide(busy))/max;if(r<=1.02)break;q=Math.max(.3,q-clamp((r-1)*.5,.03,.3))}
+  const frames=[{blob:first,x:0,y:0,w:OW,h:OH,ms:1200}];
+  for(let i=1;i<N;i++){await opt.wait?.();goOn(opt,i/N);const s=plan[i-1];if(!s){frames.at(-1).ms+=ms;continue}frames.push({blob:await shot(s,q),x:s[1],y:0,w:s[2],h:TH,ms})}return loopWebp(OW,OH,frames)}
 return{turnPic,ripplePic}})();
 
 /* ---------- shared binders and friends ---------- */
 // Sharing puts a view-only copy of the binder online and keeps it current. The private key that allows changes stays on this device and in its backups.
 const okId=i=>/^[a-z0-9]{10}$/.test(i),okShare=s=>s&&okId(s.id)&&/^[a-z0-9]{32}$/.test(s.key)?{id:s.id,key:s.key,name:String(s.name||'').slice(0,40),photos:s.photos!==false,notes:!!s.notes,n:+s.n||0,sig:'',at:+s.at||0}:null;
 const okFriend=f=>f&&okId(f.id)?{id:f.id,title:String(f.title||'Box card binder').slice(0,50),name:String(f.name||'').slice(0,40),fabric:FABS[f.fabric]?f.fabric:'Charcoal',seen:(Array.isArray(f.seen)?f.seen:[]).filter(i=>typeof i==='string').slice(0,600),added:+f.added||Date.now()}:null;
-let syMade=null,syNow='',syWaits=false,SHARE=null,FR=[],syT=0,syBusy=false,syAgain=false,syMsg='',syClash=false,looks=new Map();
+const NOMOVE='Up to date, but the moving preview could not be made on this device. Your link shows the still picture. Reopen the app to try again.';
+let syMade=null,syNo='',syNow='',syWaits=false,SHARE=null,FR=[],syT=0,syBusy=false,syAgain=false,syMsg='',syClash=false,looks=new Map();
 const code=i=>i.slice(0,5)+'-'+i.slice(5),codeIn=t=>{t=t.trim().toLowerCase();const m=/(?:\/b\/|#b=)([a-z0-9]{10})(?![a-z0-9])/.exec(t);if(m)return m[1];t=t.replace(/[\s-]/g,'');return okId(t)?t:''};
 const once=path=>new Promise((r,j)=>{const u=db.doc(path).onSnapshot(s=>{r(s.exists?s.data():null);setTimeout(()=>u())},j)});
 let shareQ=Promise.resolve();const keepShare=p=>shareQ=shareQ.catch(()=>{}).then(async()=>{const s=await once('share/main');if(s)await db.doc('share/main').set({...s,...p})}); // one change at a time, so none is lost
-const shareLink=i=>LINKS+'/b/'+i+(i===SHARE?.id&&SHARE.mv?'?v='+SHARE.mv:''),ago=t=>{const m=Math.round((Date.now()-t)/6e4),f=(n,w)=>`${n} ${w}${n===1?'':'s'} ago`;return m<2?'just now':m<60?f(m,'minute'):m<1440?f(Math.round(m/60),'hour'):f(Math.round(m/1440),'day')};
+const shareLink=i=>LINKS+'/b/'+i+(i===SHARE?.id&&SHARE.mo?'?m='+SHARE.mo:''),ago=t=>{const m=Math.round((Date.now()-t)/6e4),f=(n,w)=>`${n} ${w}${n===1?'':'s'} ago`;return m<2?'just now':m<60?f(m,'minute'):m<1440?f(Math.round(m/60),'hour'):f(Math.round(m/1440),'day')};
 
 // what friends may see. Only what is named here ever leaves the device.
 function bundle(o,lost){const files=new Map(),use=(id,max)=>{if(!id||lost.has(id))return null;files.set(id,max);return id},c=MINE.cfg,spots=[...layout(MINE.cards)].filter(([,x])=>x.front&&!lost.has(x.front)).sort((a,b)=>a[0]-b[0]);
@@ -1044,20 +1052,22 @@ const soon=(ms=3000)=>{if(!SHARE||syClash)return;clearTimeout(syT);syT=setTimeou
 const say=t=>{syMsg=t;paintShare2()};
 async function sync(force){if(!SHARE||!db||!loaded||!cfgOk||!LINKS)return;if(syBusy){if(SHARE&&mark(JSON.stringify(bundle(SHARE,new Set()).doc))!==syNow)syAgain=true;return}syBusy=true;syNow='';syAgain=false;let retry=0;
   const job=async()=>{const s=await once('share/main');if(!s){SHARE=null;return}
-    const lost=new Set(),key=s.key,U='/api/binders/'+s.id;let b=bundle(s,lost),sig=syNow=mark(JSON.stringify(b.doc));const topOf=d=>JSON.stringify([d.title,d.name,d.cards.length,d.cards.slice(0,5).map(c=>[c.front,c.corner])]),same=sig===s.sig&&!force;if(same&&s.mv===mark(topOf(b.doc)))return say('');
+    const lost=new Set(),key=s.key,U='/api/binders/'+s.id;let b=bundle(s,lost),sig=syNow=mark(JSON.stringify(b.doc));const topOf=d=>JSON.stringify([d.title,d.name,d.cards.length,d.cards.slice(0,5).map(c=>[c.front,c.corner])]),same=sig===s.sig&&!force;if(same){const t=mark(topOf(b.doc));if(s.mo===t)return say('');if(syNo===t)return say(NOMOVE)}
     if(!s.n)say('Getting your binder ready');else if(!same)say('Updating');
     const at=await service('GET',U+'/files',null,key);if(at.n!==s.n&&!force){syClash=true;return say('This binder was also updated from another device, so this one has stopped sharing its changes.')}
     const have=new Set(at.files),todo=[...b.files].filter(([f])=>!have.has(f));let n=0;
     const send=async(name,blob)=>{for(let t=0;;t++)try{return await service('PUT',U+'/files/'+name,blob,key)}catch(e){if(e.status!==429||t>3||/tomorrow/.test(e.message))throw e;await new Promise(r=>setTimeout(r,15000))}};
     const lane=async()=>{for(let t;t=todo.shift();){const[f,max]=t;let p;try{p=await small(f,max)}catch{lost.add(f);continue}await send(f,p);n++;if(b.files.size>1)say(`${s.n?'Updating':'Sharing'} photo ${n} of ${n+todo.length}`)}};
     await Promise.all([lane(),lane(),lane()]);if(lost.size)b=bundle(s,lost);
-    const top=topOf(b.doc),tm=mark(top),pv='p'+tm,mv='mv-'+tm;let v=s.n;const put=async(motion,adding=false)=>{const done=await service('PUT',U,JSON.stringify({base:force&&v===s.n?at.n:v,binder:{...b.doc,preview:pv,motion},same:adding}),key),now=await once('share/main');v=done.n;if(now?.id===s.id){SHARE={...SHARE,...now,n:done.n,at:done.at,sig};await keepShare({n:done.n,at:done.at,sig,...(motion?{mv:tm}:{})})}syClash=false};
+    const top=topOf(b.doc),tm=mark(top),pv='p'+tm,mv='mv-'+tm;let v=s.n;const put=async(motion,adding=false)=>{const done=await service('PUT',U,JSON.stringify({base:force&&v===s.n?at.n:v,binder:{...b.doc,preview:pv,motion},same:adding}),key),now=await once('share/main');v=done.n;if(now?.id===s.id){SHARE={...SHARE,...now,n:done.n,at:done.at,sig};await keepShare({n:done.n,at:done.at,sig,...(motion?{mo:tm}:{})})}syClash=false};
     if(!have.has(pv))await send(pv,await preview(b.doc));
     if(!same)await put(have.has(mv)?mv:null);
-    // the moving picture for Discord links comes second, so friends never wait for it. A new change stops it, and it starts over after that
-    if(b.doc.cards.length&&s.mv!==tm&&!have.has(mv)){const tell=f=>say(`Up to date. Making the moving preview for Discord, ${Math.round(f*100)}%. Keep this app open until it is done.`);tell(0);let m=null;try{m=syMade?.mv===mv?syMade.m:await ripplePic({title:b.doc.title,name:b.doc.name,count:b.doc.cards.length,cards:b.doc.cards},{say:tell,stop:()=>syAgain||!SHARE,wait:async()=>{while($('sh').open&&!syAgain&&SHARE)await new Promise(r=>setTimeout(r,300))}})}catch(e){if(e.stopped)return;console.warn('no moving preview',e)}
-      if(m&&m.size<38e5){syMade={mv,m};await send(mv,m);syMade=null;await put(mv,true);if(syWaits){syWaits=false;toast('The moving preview is ready. Copy your binder link again to use it in Discord.')}}else await keepShare({mv:tm})}
-    else if(s.mv!==tm)await keepShare({mv:tm});say('')};
+    // `mo` marks a moving picture that is really online (older versions kept `mv`, which could be wrong). syNo: could not be made here, so not tried again until the app is reopened
+    // the moving picture for links comes second, so friends never wait for it. A new change stops it, and it starts over after that
+    if(b.doc.cards.length&&s.mo!==tm&&syNo!==tm&&!(have.has(mv)&&!same)){if(!have.has(mv)){const tell=f=>say(`Up to date. Making the moving preview, ${Math.round(f*100)}%. Keep this app open until it is done.`);tell(0);let m=null;try{m=syMade?.mv===mv?syMade.m:await ripplePic({title:b.doc.title,name:b.doc.name,count:b.doc.cards.length,cards:b.doc.cards},{say:tell,stop:()=>syAgain||!SHARE,wait:async()=>{while($('sh').open&&!syAgain&&SHARE)await new Promise(r=>setTimeout(r,300))}});if(m.size>=38e5)throw new Error('too large: '+m.size)}catch(e){if(e.stopped)return;console.warn('no moving preview',e);syNo=tm;syWaits=false;return say(NOMOVE)}
+        syMade={mv,m};say('Up to date. Sending the moving preview. Keep this app open until it is done.');await send(mv,m);syMade=null}
+      await put(mv,true);if(syWaits){syWaits=false;toast('The moving preview is ready. Copy your binder link again to use it.')}}
+    say(b.doc.cards.length&&syNo===tm?NOMOVE:'')};
   try{navigator.locks?await navigator.locks.request('binder-share',job):await job()}
   catch(e){if(e.status===404){await db.doc('share/main').delete();SHARE=null;say('');toast('Your shared binder is no longer online. Share it again to get a new link.')}
     else if(e.status===409){syClash=true;say('This binder was also updated from another device, so this one has stopped sharing its changes.')}
@@ -1082,7 +1092,7 @@ $('fgo').onclick=async()=>{frErr('fserr');if(!db||!loaded)return frErr('fserr','
   try{const r=await service('POST','/api/binders'),s=okShare({id:r.id,key:r.key,name:$('fs-name').value.trim(),photos:$('fs-photos').checked,notes:$('fs-notes').checked});await db.doc('share/main').set(s);SHARE=s;syClash=false;paintShare2();sync()}catch(e){frErr('fserr',e.message)}b.disabled=false;b.textContent='Share my binder'};
 for(const o of['photos','notes'])$('fs-'+o).onchange=async e=>{if(!SHARE)return;SHARE={...SHARE,[o]:e.target.checked};await keepShare({[o]:e.target.checked});soon(300)};
 const copyIt=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch{$('flink').select();toast('Copying is blocked here. Press and hold the code or link to copy it.')}};
-$('fcopy').onclick=()=>{const making=/moving preview/.test(syMsg);syWaits=making;copyIt(shareLink(SHARE.id),making?'Link copied. For Discord, wait until the moving preview is done, then copy it again.':'Link copied. Send it to a friend.')};$('fcopy2').onclick=()=>copyIt(code(SHARE.id),'Code copied. Friends add it under Friends.');$('fmine').onclick=()=>{syClash=false;sync(true)};
+$('fcopy').onclick=()=>{const making=/moving preview/.test(syMsg);syWaits=making;copyIt(shareLink(SHARE.id),making?'Link copied. For the moving preview, wait until it is done, then copy it again.':'Link copied. Send it to a friend.')};$('fcopy2').onclick=()=>copyIt(code(SHARE.id),'Code copied. Friends add it under Friends.');$('fmine').onclick=()=>{syClash=false;sync(true)};
 let stT=0;$('fstop').onclick=async()=>{const b=$('fstop');if(!stT){b.textContent='Stop for everyone?';stT=setTimeout(()=>{stT=0;b.textContent='Stop sharing'},4000);return}clearTimeout(stT);stT=0;b.disabled=true;b.textContent='Stopping';frErr('fserr');clearTimeout(syT);
   try{try{await service('DELETE','/api/binders/'+SHARE.id,null,SHARE.key)}catch(e){if(e.status!==404)throw e}await db.doc('share/main').delete();SHARE=null;syMsg='';syClash=false;toast('Your binder is not shared any more.')}catch(e){frErr('fserr','Sharing was not stopped. '+e.message)}b.disabled=false;b.textContent='Stop sharing';paintShare2()};
 
@@ -1108,7 +1118,7 @@ $('vback').onclick=()=>{history.pushState(null,'',location.pathname);route()};
 $('vsave').onclick=async()=>{const v=VIEW;try{await befriend(v.id,{title:cfg.title,name:v.name,fabric:cfg.fabric},cards.map(c=>c.id));toast('Saved. Find it under Friends any time.')}catch(e){toast(e.message)}};
 addEventListener('hashchange',route);addEventListener('popstate',route);
 setInterval(()=>{if(!document.hidden&&VIEW?.n)fetchView()},6e4);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(VIEW?.n)fetchView();soon(500);lookAll()});
-function startShares(){db.doc('share/main').onSnapshot(s=>{SHARE=s.exists?{...okShare(s.data()),sig:s.data().sig||'',mv:s.data().mv||''}:null;if(SHARE&&!SHARE.id)SHARE=null;soon();paintShare2();edBtns()},()=>{});
+function startShares(){db.doc('share/main').onSnapshot(s=>{SHARE=s.exists?{...okShare(s.data()),sig:s.data().sig||'',mo:s.data().mo||''}:null;if(SHARE&&!SHARE.id)SHARE=null;soon();paintShare2();edBtns()},()=>{});
   db.collection('friends').onSnapshot(s=>{FR=s.docs.map(d=>okFriend({...d.data(),id:d.id})).filter(Boolean).sort((a,b)=>a.added-b.added);paintFriends();edBtns();lookAll()},()=>{})}
 async function restoreShares(d){const s=okShare(d.share);if(s&&!SHARE){await db.doc('share/main').set(s);SHARE=s;syClash=false}for(const x of Array.isArray(d.friends)?d.friends:[]){const f=okFriend(x);if(f&&!FR.some(q=>q.id===f.id))await db.doc('friends/'+f.id).set(f)}soon()}
 

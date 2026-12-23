@@ -51,6 +51,7 @@ async function owner(request, env, id) {
   if (!same(await hash(bearer(request)), m.key)) throw new Refuse(403, 'Only the device that shared this card can change it.'); return m;
 }
 /* ---------- shared binders ---------- */
+const PIECE = 18e5; // storage takes at most 2 MB at a time, so longer moving pictures are kept in pieces
 const PHOTO = 2 * MB, MOTION = 4 * MB, BINDER = 200 * MB, EVERYTHING = 4400 * MB, DAILY = 400 * MB, LIST = 1.5 * MB, CARDS_MAX = 600, NEW_PER_DAY = 6, NEW_ALL = 60, FILE = /^[\w-]{1,64}$/;
 const FULL = 'Shared binders have run out of room for now. Your binder on this device is not affected.';
 const pick = (v, list) => list.includes(v) ? v : list[0], num = (v, a, b, d) => typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
@@ -88,7 +89,11 @@ export class SharedBinder extends DurableObject {
     if (sent > DAILY) return { no: 429, why: 'That is a lot of photos for one day. The rest will follow tomorrow.' };
     if (size > BINDER * 1.25) return { no: 413, why: 'This binder has too many photos to share. Turn off build photos under Friends, or remove some.' };
     if (!await this.env.REGISTRY.getByName('all').grow(this.get('id'), size)) return { no: 507, why: FULL };
-    this.sql.exec('INSERT OR IGNORE INTO files VALUES(?,?,?,?)', name, type, data.byteLength, data); this.ctx.storage.kv.put('day', { day, sent }); return { ok: true };
+    const rest = data.byteLength > PIECE; if (rest) this.sql.exec('CREATE TABLE IF NOT EXISTS more(name TEXT, i INTEGER, data BLOB, PRIMARY KEY(name, i))');
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('INSERT OR IGNORE INTO files VALUES(?,?,?,?)', name, type, data.byteLength, rest ? data.slice(0, PIECE) : data);
+      for (let i = 1; i * PIECE < data.byteLength; i++) this.sql.exec('INSERT OR REPLACE INTO more VALUES(?,?,?)', name, i, data.slice(i * PIECE, (i + 1) * PIECE));
+    }); this.ctx.storage.kv.put('day', { day, sent }); return { ok: true };
   }
   async publish(key, base, binder, need, same) { // same: only the moving picture was added, so it stays the same version
     const no = this.refuse(key); if (no) return no; const n = this.get('n');
@@ -97,12 +102,15 @@ export class SharedBinder extends DurableObject {
     if (missing.length) return { no: 422, why: 'Some photos are missing.', missing };
     const size = need.reduce((a, f) => a + sizes.get(f), 0); if (size > BINDER) return { no: 413, why: 'This binder has too many photos to share. Turn off build photos under Friends, or remove some.' };
     const keep = new Set(need), still = same === true && n > 0, at = still ? this.get('at') : Date.now(), v = still ? n : n + 1;
-    this.ctx.storage.transactionSync(() => { this.sql.exec('INSERT OR REPLACE INTO list VALUES(1,?)', JSON.stringify(binder)); this.ctx.storage.kv.put('n', v); this.ctx.storage.kv.put('at', at); for (const f of sizes.keys()) if (!keep.has(f)) this.sql.exec('DELETE FROM files WHERE name=?', f); });
+    this.ctx.storage.transactionSync(() => { this.sql.exec('INSERT OR REPLACE INTO list VALUES(1,?)', JSON.stringify(binder)); this.ctx.storage.kv.put('n', v); this.ctx.storage.kv.put('at', at); for (const [f, z] of sizes) if (!keep.has(f)) { this.sql.exec('DELETE FROM files WHERE name=?', f); if (z > PIECE) this.sql.exec('DELETE FROM more WHERE name=?', f); } });
     await this.env.REGISTRY.getByName('all').note(this.get('id'), { size, at, title: binder.title, name: binder.name, cards: binder.cards.length }); return { ok: true, n: v, at };
   }
   read() { const n = this.get('n'); return n ? { n, at: this.get('at'), binder: JSON.parse(this.sql.exec('SELECT body FROM list WHERE id=1').one().body) } : null; }
   version() { return this.get('n') || 0; }
-  file(name) { return this.get('n') ? this.sql.exec('SELECT type, data FROM files WHERE name=?', name).toArray()[0] || null : null; }
+  file(name) {
+    const f = this.get('n') ? this.sql.exec('SELECT type, size, data FROM files WHERE name=?', name).toArray()[0] : null; if (!f) return null; if (f.data.byteLength === f.size) return { type: f.type, data: f.data };
+    const u = new Uint8Array(f.size); let at = 0; for (const d of [f.data, ...this.sql.exec('SELECT data FROM more WHERE name=? ORDER BY i', name).toArray().map(r => r.data)]) { u.set(new Uint8Array(d), at); at += d.byteLength; } return { type: f.type, data: u.buffer };
+  }
   async wipe() { const id = this.get('id'); await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); if (id) await this.env.REGISTRY.getByName('all').forget(id); }
   async stop(key) { const no = this.refuse(key); if (no) return no; await this.wipe(); return { ok: true }; }
 }
@@ -148,11 +156,11 @@ async function binders(request, env, url, p, get) { // everything under /api/bin
     if (request.method === 'DELETE' && !m[2]) { told(await b.stop(await key())); return json({ ok: true }); }
   }
   if (get && (m = /^\/b\/([a-z0-9]+)\/?$/.exec(p)) && ID.test(m[1])) {
-    const v = await at(m[1]).read(); if (!v) throw new Refuse(404, 'binder'); const b = v.binder, app = env.APP_URL, go = `${app}#b=${m[1]}`, t = esc(b.title), n = b.cards.length, d = esc(`${b.name ? b.name + '’s binder' : 'A 3D card binder'} with ${n} ${n === 1 ? 'card' : 'cards'}. Open it to flip through.`), show = moving(request) && b.motion || b.preview, pic = show ? `${url.origin}/api/binders/${m[1]}/files/${show}` : app + 'icons/preview.jpg';
+    const v = await at(m[1]).read(); if (!v) throw new Refuse(404, 'binder'); const b = v.binder, app = env.APP_URL, go = `${app}#b=${m[1]}`, t = esc(b.title), n = b.cards.length, d = esc(`${b.name ? b.name + '’s binder' : 'A 3D card binder'} with ${n} ${n === 1 ? 'card' : 'cards'}. Open it to flip through.`), move = !!b.motion && !small(request), show = move ? b.motion : b.preview, pic = show ? `${url.origin}/api/binders/${m[1]}/files/${show}` : app + 'icons/preview.jpg';
     return new Response(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>${t}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${d}"><meta name="theme-color" content="#d9302a">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Box card binder"><meta property="og:title" content="${t}"><meta property="og:description" content="${d}"><meta property="og:url" content="${url.origin}/b/${m[1]}">
-<meta property="og:image" content="${pic}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${t}"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="${pic}"><meta property="og:image:type" content="image/${move ? 'webp' : 'jpeg'}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${t}"><meta name="twitter:card" content="summary_large_image">
 <meta http-equiv="refresh" content="0;url=${esc(go)}"><style>body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;background:#3b2016;color:#fff;font:18px/1.5 system-ui,sans-serif}a{color:#fff}</style></head><body><p>Opening the binder. <a href="${esc(go)}">Open it now</a></p></body></html>`, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', ...guard, 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } });
   }
   throw new Refuse(404, 'gone');
@@ -213,6 +221,8 @@ const guard = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-refe
 const json = (v, status = 200, more = {}) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...guard, ...more } });
 
 // Discord plays a moving picture; other apps would show it frozen or not at all, so they get the still one
+// binder links offer the moving picture to every app: those that cannot play it show its first frame, which is the still picture. These two leave out large pictures, so they get the small one
+const small = request => /whatsapp|mastodon/i.test(request.headers.get('user-agent') || '');
 const moving = request => /discordbot/i.test(request.headers.get('user-agent') || '');
 function page(env, url, id, m, move) {
   const app = env.APP_URL, t = esc(m.name), here = `${url.origin}/c/${id}/`, d = esc([[m.meta, m.series].filter(Boolean).join(', '), m.done && 'Finished ' + m.done].filter(Boolean).join('. ')), from = new URL(app).origin;
