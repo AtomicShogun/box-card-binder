@@ -710,7 +710,6 @@ async function manual(c){const run=++mrun,box=$('pages');mz=innerWidth>900?.7:1;
 const load=u=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error('This photo could not be read. Try saving it as a JPEG or PNG first.'));i.src=u});
 const toBlob=(c,q)=>new Promise((r,j)=>c.toBlob(b=>b?r(b):j(new Error('This photo could not be processed.')),'image/jpeg',q));
 async function raster(file,max){const ready=file instanceof HTMLImageElement,u=ready?'':URL.createObjectURL(file);try{const i=ready?file:await load(u),s=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight)),c=el('canvas',{});c.width=Math.max(1,Math.round(i.naturalWidth*s));c.height=Math.max(1,Math.round(i.naturalHeight*s));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);return c}finally{if(u)URL.revokeObjectURL(u)}}
-let sq=null; // straighten: q = 4 corners as fractions
 // corner rounding, as a share of the card's short side
 const COR=.048,cor=c=>Number.isFinite(c?.corner)?clamp(c.corner,0,.15):COR,curve=(c,upright)=>{const q=cor(c)*100,z=q*63/88;return upright?`${q}% / ${z}%`:`${z}% / ${q}%`};
 function cornerCtl(box,v,on){let last=v||COR;const t=el('button',{type:'button',textContent:'Rounded corners'}),g=el('input',{type:'range',min:1,max:12,step:.2,'aria-label':'How rounded the corners are'});box.replaceChildren(t,g);

@@ -1,6 +1,6 @@
 # Box card binder
 
-A 3D binder for trading cards cut from model kit boxes. It is a plain website: no account and no build step, and nothing leaves the device unless its owner shares it. Each person who opens it gets their own empty binder, and their cards stay in their own browser.
+A 3D binder for trading cards cut from model kit boxes. It is a plain website: no account and no build step, and nothing leaves the device unless its owner shares or syncs it. Each person who opens it gets their own empty binder, and their cards stay in their own browser.
 
 **Open it:** https://atomicshogun.github.io/box-card-binder/
 
@@ -10,6 +10,13 @@ A 3D binder for trading cards cut from model kit boxes. It is a plain website: n
 - **Android, Windows, Mac or Linux:** in Chrome or Edge, choose **Install app** in the binder or in the browser's menu.
 
 Once it has been opened, it also works offline.
+
+## Moving around
+
+- **Open and close:** tap the cover to open the binder. Tap the empty space around it to close it from any page.
+- **Look at a card:** tap it. It turns slowly by itself until you touch it, press one of its buttons or scroll its details. On a phone, scrolling moves the line between the card and its details; on a computer they sit side by side. Tap beside the card to go back.
+- **Move cards:** press and hold a card (or drag it with a mouse), then drop it in any pocket. Dropping it on another card swaps the two. Nothing changes for good until **Save**; **Cancel** puts everything back.
+- **Rename the binder:** close it, then tap its name.
 
 ## Links to single cards
 
@@ -21,7 +28,7 @@ To look after shared cards, set a secret called `ADMIN_PASSWORD` (at least 10 ch
 
 ## Series and grades
 
-**Series** is a list of Gundam series to pick from, with their title logos (or a small poster where there is no logo). Anything else can be typed in. Cards made earlier keep their text, and get the logo by themselves when the name is recognized. **Grade** is a menu; a card that already has another grade keeps it.
+**Series** is a list of Gundam series to pick from, with their title logos (or a poster where there is no logo; it gets its own box in the card's details). Anything else can be typed in. Cards made earlier keep their text, and get the logo by themselves when the name is recognized. **Grade** is a menu; a card that already has another grade keeps it.
 
 The pictures come from [The Movie Database](https://www.themoviedb.org/) through the Worker, which holds the API key as the secret `TMDB_KEY`. This product uses the TMDB API but is not endorsed or certified by TMDB. Without the key, or offline, the names show as text.
 
@@ -33,14 +40,18 @@ Type a friend's link or code under **Friends** to keep their binder in the list,
 
 - Shared: card fronts and backs, kit details, instruction links, the binder's label, fabric and cover, and, if ticked, build photos and notes. Never shared: uploaded instructions and uncropped originals.
 - Anyone with the link or code can look. **Stop sharing** deletes the online copy.
-- There are no accounts. The private key that allows changes is kept on the device and in that person's own backups, so treat a backup as private. After restoring a backup elsewhere, only one device at a time should be the one that is changed; the app says so if two disagree.
+- There are no accounts. The private key that allows changes is kept on the device and in that person's own backups, so treat a backup as private. To use one binder on several devices, link them with **Sync between devices** instead of restoring a backup on each.
 - Limits, to stay within Cloudflare's free plan: 600 cards and 200 MB for each binder, about 4.4 GB for everyone together.
 
 Each shared binder has its own small database in the Worker (`SharedBinder` in `service/worker.js`). The admin page at `/admin` lists them and can remove them.
 
-## Moving previews in Discord
+## Moving previews
 
-A shared card turns in the Discord preview, and a shared binder's cards tilt one after another. The pictures are made on the device of the person who shares, as animated WebP, and only Discord gets them; other apps show the still picture. Browsers that cannot save WebP (Safari) load a small encoder from `vendor/webp` the first time.
+In a link's preview, a shared card turns and a shared binder's cards tilt one after another. The pictures are made on the device of the person who shares, as animated WebP. Every app is offered the moving picture; those that cannot play it show its first frame. WhatsApp and Mastodon get the still picture, because they leave out large ones. Browsers that cannot save WebP (Safari) load a small encoder from `vendor/webp` the first time.
+
+## Dalong reviews
+
+A card can link to its kit's review on [dalong.net](https://www.dalong.net/). While editing a card, the app suggests matching reviews, or a link can be pasted in. **Customize**, then **Find reviews for my cards** goes through the cards that are already there. Nothing is attached without a tap. Only the link is kept; the reviews are written by dalong.net and open on that site.
 
 ## Post cards to Discord
 
@@ -48,7 +59,13 @@ Open a card, choose **Share card**, and connect a channel with its webhook URL (
 
 ## Where cards are kept
 
-In the browser on that one device. Unless someone shares a card or their binder, nobody else can see them, the site's owner included. Clearing the browser's site data deletes them, and Safari may clear sites that have not been opened for a while unless they are on the home screen. So save a backup now and then: **Customize**, then **Save backup**. **Restore a backup** loads that file here or on another device.
+In the browser on that one device. Unless someone shares a card or their binder, or syncs it between their devices, nothing leaves that device, and nobody else can see them, the site's owner included. Clearing the browser's site data deletes them, and Safari may clear sites that have not been opened for a while unless they are on the home screen. So save a backup now and then: **Customize**, then **Save backup**. **Restore a backup** loads that file here or on another device.
+
+## The same binder on several devices
+
+**Customize**, then **Sync between devices** keeps one binder the same on a person's own phone, tablet and computer. One device shows a code, which is typed in on the other; a code works once, for 10 minutes. After that changes travel by themselves within about a minute while the app is open, or at once with **Sync now**. If the same card was changed in two places, the newest change wins.
+
+Everything is synced in full quality, up to 400 MB for each binder. The synced copy is kept by the Worker, in the site owner's Cloudflare account. In the app, only linked devices can open it. Syncing is not a backup: a card deleted on one device is deleted on the others too.
 
 ## Updating
 
@@ -59,7 +76,7 @@ Upload changed files over the old ones and commit. People get the new version th
 - `index.html`: the app
 - `store.js`: saves cards on the device
 - `card.js`, `card.css`, `room.svg`: the page behind a shared card link
-- `service/`: the Cloudflare Worker that keeps shared cards and binders
+- `service/`: the Cloudflare Worker that keeps shared cards, shared binders and synced copies, and fetches the logos and the list of reviews
 - `c/`: cards published by an earlier version, kept so their links still work
 - `sw.js`, `manifest.webmanifest`: offline use and installing
 - `icons/`: app icons and the link preview picture
