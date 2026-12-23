@@ -9,5 +9,7 @@
   // Shared binders: one small database each, plus one list of them all.
   "durable_objects": { "bindings": [{ "name": "BINDERS", "class_name": "SharedBinder" }, { "name": "REGISTRY", "class_name": "Registry" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SharedBinder", "Registry"] }],
+  // Looks four times a day whether the list of Dalong reviews is a week old.
+  "triggers": { "crons": ["27 1,7,13,19 * * *"] },
   "ratelimits": [{ "name": "BURST", "namespace_id": "4107", "simple": { "limit": 8, "period": 60 } }, { "name": "SYNC", "namespace_id": "4108", "simple": { "limit": 400, "period": 60 } }]
 }

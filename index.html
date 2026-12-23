@@ -186,6 +186,8 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <div class="cv"><div id="cvp"></div><div><div class="row"><label class="btn"><span id="cvt">Choose image</span><input type="file" id="cvf" accept="image/*"></label><button id="cvr" hidden>Remove image</button></div>
 <div class="row" id="cvm" hidden><button data-f="frame">Centered</button><button data-f="full">Fill the cover</button></div></div></div>
 <fieldset id="fabs"><legend>Binder fabric</legend></fieldset>
+<h3>Dalong reviews</h3><p class="meta" style="margin:0">Match your cards with their reviews on dalong.net. You approve each one.</p>
+<div class="row"><button id="rvgo">Find reviews for my cards</button></div>
 <h3>Backup</h3><p id="bkt" class="meta" style="margin:0">Your cards are kept only on this device, in this browser. Save a backup now and then, or to move to another device.</p>
 <div class="row"><button id="bks">Save backup</button><label class="btn"><span>Restore a backup</span><input type="file" id="bkf" accept=".zip,application/zip"></label></div>
 <div class="row" id="bkq" hidden><span id="bkm"></span><button id="bky" class="go">Restore</button><button id="bkn">Cancel</button></div>
@@ -272,6 +274,10 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <div class="row"><label class="btn"><span>Upload PDF</span><input type="file" id="fm" accept="application/pdf"></label><label class="btn"><span>Upload page photos</span><input type="file" id="fg" accept="image/*" multiple></label></div>
 <div class="row" id="pdfr" hidden><span id="pdfn"></span><button type="button" id="rpdf">Remove PDF</button></div>
 <div class="thumbs" id="tg"></div></div>
+<div class="sec" id="rvsec"><h3>Dalong review</h3>
+<p>Attach this kit’s review from <a href="https://www.dalong.net/" target="_blank" rel="noopener">dalong.net</a>.</p>
+<div id="rvs" role="status"></div>
+<label>Review link<input id="k-review" name="review" type="url" inputmode="url" placeholder="Paste a dalong.net link" autocomplete="off"></label></div>
 <div class="row" id="delr"><button type="button" id="del">Delete card</button><span id="dely" hidden class="row"><span id="delt"></span><button type="button" id="del2" class="go">Yes, delete</button><button type="button" id="deln">Keep it</button></span></div>
 </form></dialog>
 
@@ -343,6 +349,12 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 <div data-s="on"><div class="row"><button id="fstop">Stop sharing</button></div></div>
 <p class="err" id="fserr" role="alert" hidden></p></section>
 </div></dialog>
+<style>
+#rvs{display:grid;gap:8px}#rvs:empty{display:none}.rvo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#121316;border-radius:10px;padding:8px 8px 8px 14px}.rvo>span{flex:1 1 170px;overflow-wrap:anywhere;font-weight:600;line-height:1.3}.rvo small{display:block;font-weight:400;font-size:14px;color:#c9ced6}.rvo .btn,.rvo button{padding:0 14px}.rvb{display:flex;gap:8px}
+#rv .in{padding:16px 20px 24px;display:grid;gap:14px}#rv p{margin:0}#rvl{list-style:none;margin:0;padding:0;display:grid;gap:18px}#rvl li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px 14px;align-items:start}#rvl li>img{width:52px;height:73px;object-fit:cover;border-radius:4px}#rvl .rvw{display:grid;gap:8px}#rvl b{line-height:1.3;overflow-wrap:anywhere}#rvl b small{display:block;font-weight:400;font-size:14px;color:#c9ced6}#rvl .more{justify-self:start}
+</style>
+<dialog id="rv" class="sheet" aria-labelledby="rvh"><div class="bar"><h2 id="rvh">Find reviews</h2><button id="rvx">Close</button></div>
+<div class="in"><p id="rvm" role="status"></p><ul id="rvl"></ul><p class="meta">Reviews are written by dalong.net and open on that site.</p></div></dialog>
 <dialog id="mv" class="fullv" aria-labelledby="mvh"><div class="bar"><h2 id="mvh">Instructions</h2><button id="mo" aria-label="Zoom out">−</button><button id="mi" aria-label="Zoom in">+</button><button id="mc">Close</button></div><div id="pages" tabindex="0"></div></dialog>
 <dialog id="lb" class="fullv" aria-labelledby="lbh"><div class="bar"><h2 id="lbh">Build photos</h2><button id="lp">Previous</button><button id="ln">Next</button><button id="lc">Close</button></div><div id="lbs" tabindex="0"></div></dialog>
 <div id="toast" role="status" hidden></div>
@@ -582,7 +594,10 @@ function details(){const c=cur;$('iname').textContent=c.name;const facts=s=>$('i
   const pages=c.pages||[],has=c.pdf||pages.length||okLink(c.link),row=el('div',{className:'row'});M.append(row);
   if(c.pdf||pages.length)row.append(el('button',{className:'go',textContent:'View instructions',onclick:()=>manual(c)}));
   if(okLink(c.link)){const a=el('a',{className:'btn'+(c.pdf||pages.length?'':' go'),href:c.link,target:'_blank',rel:'noopener',textContent:c.pdf||pages.length?'Open instruction link':'View instructions'});row.append(a)}
-  if(!has&&can)row.append(el('button',{textContent:'Add instructions',onclick:()=>edit(c,null,'k-link')}))}
+  if(!has&&can)row.append(el('button',{textContent:'Add instructions',onclick:()=>edit(c,null,'k-link')}));
+  if(reviewUrl(c.review))row.append(el('a',{className:'btn',id:'irev',href:reviewUrl(c.review),target:'_blank',rel:'noopener',textContent:'Dalong review'}))}
+// a review's address on dalong.net in one tidy form, or '' if it is anything else
+const reviewUrl=t=>{t=String(t||'').trim();if(!t)return'';try{const u=new URL(/^[a-z]+:/i.test(t)?t:'https://'+t);return/^https?:$/.test(u.protocol)&&/^(www\.)?dalong\.net$/i.test(u.hostname)&&/^\/reviews\/[\w\/.-]{3,160}\.html?$/.test(u.pathname)?'https://www.dalong.net'+u.pathname:''}catch{return''}};
 const okLink=l=>typeof l==='string'&&/^https:\/\/[^\s]+$/.test(l);
 const P=new Map();let pin=null;
 const modeUI=()=>{$('mode').classList.toggle('on',moving);$('mode').setAttribute('aria-pressed',moving)};
@@ -747,7 +762,7 @@ I.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if
 // Grades to choose from. A card that already has another grade keeps it, as an extra choice on that card only.
 const GRADES=['MG','RG','HG','EG','RE100','Full Mechanics'],gKey=t=>String(t).toLowerCase().replace(/[^a-z0-9]/g,''),gSame={fm:'Full Mechanics',mastergrade:'MG',realgrade:'RG',highgrade:'HG',entrygrade:'EG',reborn100:'RE100'};
 const setF=(f,v)=>{const e=$('k-'+f);if(f==='grade'){const g=v&&(GRADES.find(x=>gKey(x)===gKey(v))||gSame[gKey(v)]||v);e.replaceChildren(el('option',{value:'',textContent:'Choose a grade'}),...[...GRADES,...(g&&!GRADES.includes(g)?[g]:[])].map(x=>el('option',{value:x,textContent:x})));e.value=g}else e.value=v};
-const F=['name','grade','scale','series','done','finish','notes','link'];let E=null;
+const F=['name','grade','scale','series','done','finish','notes','link','review'];let E=null;
 const FULL=[[0,0],[1,0],[1,1],[0,1]],unflat=a=>Array.isArray(a)&&a.length===8&&a.every(v=>Number.isFinite(v)&&v>=0&&v<=1)?[0,2,4,6].map(i=>[a[i],a[i+1]]):null,flat=q=>q?q.flat().map(v=>+v.toFixed(5)):null;
 const item=v=>({id:v,url:src(v)}),fresh=b=>({blob:b,url:URL.createObjectURL(b)});
 function edit(c,pos,focus){if(!assets)return;E={c,pos,front:c?item(c.front):null,land:!!c?.land,corner:cor(c),back:c?.back?item(c.back):null,frontO:c?.frontO?item(c.frontO):null,frontQ:unflat(c?.frontQ),backO:c?.backO?item(c.backO):null,backQ:unflat(c?.backQ),photos:(c?.photos||[]).map(item),pages:(c?.pages||[]).map(item),pdf:c?.pdf?{id:c.pdf,name:c.pdfName||'Instructions PDF'}:null};
@@ -775,6 +790,7 @@ const sweep=async ids=>{for(const i of ids)try{await assets.delete(i)}catch{}};
 $('ef').onsubmit=async ev=>{ev.preventDefault();if(saving)return;const v=Object.fromEntries(F.map(f=>[f,$('k-'+f).value.trim()]));
   if(!E.front)return fail('Add a photo of the front of the card.');if(!v.name)return fail('Give the kit a name.');
   if(v.link){if(!/^[a-z]+:/i.test(v.link))v.link='https://'+v.link;v.link=v.link.replace(/^http:/i,'https:');if(!okLink(v.link))return fail('The instructions link should start with https://')}
+  if(v.review){const r=reviewUrl(v.review);if(!r)return fail('That is not a Dalong review link. It should start with https://www.dalong.net/reviews/');v.review=r}
   fail('');const all=[E.front,E.back,E.frontO,E.backO,E.pdf,...E.photos,...E.pages].filter(Boolean),todo=all.filter(x=>!x.id);
   try{let n=0;for(const x of todo){lock(true,`Uploading ${++n} of ${todo.length}`);x.id=(await assets.upload(x.blob)).id}lock(true,'Saving');
     const id=E.c?.id||'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),now=E.c&&cards.find(c=>c.id===E.c.id);
@@ -854,7 +870,7 @@ $('bkf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)re
 $('bky').onclick=async()=>{const{m,d}=bk,map=new Map(),files=new Map(d.files.map(f=>[f.id,f]));let n=0;$('lerr').hidden=true;
   const need=async id=>{if(!id)return null;if(map.has(id))return map.get(id);const f=files.get(id),get=f&&m.get(f.name);if(!get)return null;const type=/^(image\/(jpeg|png|webp|gif)|application\/pdf)$/.test(f.type)?f.type:'image/jpeg',v=(await assets.upload(await get(type))).id;map.set(id,v);return v},all=async a=>{const o=[];for(const i of Array.isArray(a)?a:[]){const v=await need(i);if(v)o.push(v)}return o},str=(v,l)=>typeof v==='string'?v.slice(0,l):'';
   try{for(const c of d.cards){bkBusy(true,`Restoring ${++n} of ${d.cards.length}`);const front=await need(c.front),name=str(c.name,120);if(!front||!name)continue;const id=/^[\w-]{1,60}$/.test(c.id)?c.id:'c'+Date.now().toString(36)+n,old=cards.find(x=>x.id===id);let pos=Number.isInteger(c.pos)&&c.pos>=0&&c.pos<9000?c.pos:free();if(slot.has(pos)&&slot.get(pos).id!==id)pos=old?old.pos:free();
-      const doc={name,grade:str(c.grade,30),scale:str(c.scale,20),series:str(c.series,120),done:str(c.done,10),finish:['gloss','matte','holo'].includes(c.finish)?c.finish:'gloss',notes:str(c.notes,4000),link:okLink(c.link)?c.link:'',front,land:!!c.land,corner:cor(c),pub:okPub(c.pub),back:await need(c.back),frontO:await need(c.frontO),frontQ:flat(unflat(c.frontQ)),backO:await need(c.backO),backQ:flat(unflat(c.backQ)),photos:await all(c.photos),pages:await all(c.pages),pdf:await need(c.pdf),pdfName:str(c.pdfName,120)||null,pos,created:+c.created||Date.now()};
+      const doc={name,grade:str(c.grade,30),scale:str(c.scale,20),series:str(c.series,120),done:str(c.done,10),finish:['gloss','matte','holo'].includes(c.finish)?c.finish:'gloss',notes:str(c.notes,4000),link:okLink(c.link)?c.link:'',review:reviewUrl(c.review),front,land:!!c.land,corner:cor(c),pub:okPub(c.pub),back:await need(c.back),frontO:await need(c.frontO),frontQ:flat(unflat(c.frontQ)),backO:await need(c.backO),backQ:flat(unflat(c.backQ)),photos:await all(c.photos),pages:await all(c.pages),pdf:await need(c.pdf),pdfName:str(c.pdfName,120)||null,pos,created:+c.created||Date.now()};
       const was=idsOf(old);await db.doc('cards/'+id).set(doc);cards=[...cards.filter(x=>x.id!==id),{id,...doc}];place();sweep(was)}
     const b=d.binder||{},cv=await need(b.cover?.id),l=b.label,next={title:str(b.title,50)||cfg.title,fabric:FABS[b.fabric]?b.fabric:'Charcoal',cover:cv?{id:cv,fit:b.cover.fit==='full'?'full':'frame'}:null,label:l?{a:str(l.a,40),b:str(l.b,60),pen:PENS.includes(l.pen)?l.pen:PENS[0],ink:(Array.isArray(l.ink)?l.ink:[]).filter(q=>typeof q?.d==='string'&&typeof q.c==='string').map(q=>({d:q.d,c:q.c}))}:null},was=cfg.cover?.id;
     if(!next.label)delete next.label;await saveCfg(next);if(was)sweep([was]);await restoreShares(d);bk=null;bkAsk(false);bkBusy(false,'Save your cards, photos and binder style in one file.');$('ld').close();toast(`Restored ${n} ${n===1?'card':'cards'}.`)}
@@ -935,7 +951,7 @@ async function packCard(o,say=()=>{}){const c=o.c,files=[['preview',await toBlob
   await add(c.front,'front',1056);if(c.back)await add(c.back,'back',1056);let n=0;for(const p of (c.photos||[]).slice(0,8))await add(p,'build-'+(++n),1500);
   // the turning card for Discord. Without it (no card in the picture, or it cannot be made here) the still picture is used
   if(o.card){try{const m=await turnPic({c,card:true,photos:o.photos,notes:o.notes},{say:f=>say(`Making the turning preview ${Math.round(f*100)}%`)});if(m.size+files.reduce((a,f)=>a+f[1].size,0)<76e5)files.push(['motion',m])}catch(e){console.warn('no moving preview',e)}}
-  const head=new TextEncoder().encode(JSON.stringify({card:{binder:cfg.title,name:c.name,meta:meta(c),series:c.series||'',done:c.done?day(c.done):'',notes:c.notes||'',link:okLink(c.link)?c.link:'',finish:c.finish,corner:cor(c),land:!!c.land},files:files.map(([name,b])=>({name,size:b.size}))})),size=new DataView(new ArrayBuffer(4));size.setUint32(0,head.length);
+  const head=new TextEncoder().encode(JSON.stringify({card:{binder:cfg.title,name:c.name,meta:meta(c),series:c.series||'',done:c.done?day(c.done):'',notes:c.notes||'',link:okLink(c.link)?c.link:'',...(reviewUrl(c.review)?{review:reviewUrl(c.review)}:{}),finish:c.finish,corner:cor(c),land:!!c.land},files:files.map(([name,b])=>({name,size:b.size}))})),size=new DataView(new ArrayBuffer(4));size.setUint32(0,head.length);
   const all=new Blob([size.buffer,head,...files.map(f=>f[1])]);if(all.size>8e6)throw new Error('This card is too large to share. Remove a build photo or two and try again.');return all}
 const keepPub=async(c,pub)=>{await db.doc('cards/'+c.id).update({pub});const live=cards.find(x=>x.id===c.id);if(live)live.pub=pub;c.pub=pub};
 async function publish(){const o=SH,c=o?.c;if(lkBusy||!c||!LINKS)return;lkErr('');lkBusy=true;lkShow('busy');const say=t=>$('lkst').textContent=t;say('Getting the card ready');
@@ -1064,7 +1080,7 @@ const shareLink=i=>LINKS+'/b/'+i+(i===SHARE?.id&&SHARE.mo?'?m='+SHARE.mo:''),ago
 
 // what friends may see. Only what is named here ever leaves the device.
 function bundle(o,lost){const files=new Map(),use=(id,max)=>{if(!id||lost.has(id))return null;files.set(id,max);return id},c=MINE.cfg,spots=[...layout(MINE.cards)].filter(([,x])=>x.front&&!lost.has(x.front)).sort((a,b)=>a[0]-b[0]);
-  const list=spots.map(([pos,x])=>({id:x.id,pos,name:x.name,grade:x.grade||'',scale:x.scale||'',series:x.series||'',done:x.done||'',finish:x.finish||'gloss',notes:o.notes?x.notes||'':'',link:okLink(x.link)?x.link:'',land:!!x.land,corner:cor(x),front:use(x.front,1056),back:use(x.back,1056),photos:o.photos?(x.photos||[]).slice(0,8).map(p=>use(p,1280)).filter(Boolean):[]}));
+  const list=spots.map(([pos,x])=>({id:x.id,pos,name:x.name,grade:x.grade||'',scale:x.scale||'',series:x.series||'',done:x.done||'',finish:x.finish||'gloss',notes:o.notes?x.notes||'':'',link:okLink(x.link)?x.link:'',...(reviewUrl(x.review)?{review:reviewUrl(x.review)}:{}),land:!!x.land,corner:cor(x),front:use(x.front,1056),back:use(x.back,1056),photos:o.photos?(x.photos||[]).slice(0,8).map(p=>use(p,1280)).filter(Boolean):[]}));
   const cv=use(c.cover?.id,1000);return{files,doc:{title:c.title,name:o.name,fabric:c.fabric||'Charcoal',cover:cv?{id:cv,fit:c.cover.fit}:null,label:c.label||null,cards:list}}}
 const mark=t=>CRC(new TextEncoder().encode(t)).toString(36)+'-'+t.length.toString(36);
 async function small(id,max){const q=await fetch(src(id));if(!q.ok)throw 0;const b=await q.blob();if(b.type!=='image/png'||max!==1000)return toBlob(await raster(b,max),.8);
@@ -1146,6 +1162,62 @@ setInterval(()=>{if(!document.hidden&&VIEW?.n)fetchView()},6e4);document.addEven
 function startShares(){db.doc('share/main').onSnapshot(s=>{SHARE=s.exists?{...okShare(s.data()),sig:s.data().sig||'',mo:s.data().mo||''}:null;if(SHARE&&!SHARE.id)SHARE=null;soon();paintShare2();edBtns()},()=>{});
   db.collection('friends').onSnapshot(s=>{FR=s.docs.map(d=>okFriend({...d.data(),id:d.id})).filter(Boolean).sort((a,b)=>a.added-b.added);paintFriends();edBtns();lookAll()},()=>{})}
 async function restoreShares(d){const s=okShare(d.share);if(s&&!SHARE){await db.doc('share/main').set(s);SHARE=s;syClash=false}for(const x of Array.isArray(d.friends)?d.friends:[]){const f=okFriend(x);if(f&&!FR.some(q=>q.id===f.id))await db.doc('friends/'+f.id).set(f)}soon()}
+
+/* ---------- Dalong reviews ---------- */
+// The service keeps a list of kit names and review addresses. Matching happens here, and nothing is attached without a tap.
+let KITS=null,kitsAsk=null;
+const words=t=>String(t||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b1\/\d{2,4}\b/g,' ').replace(/[’']s\b/g,'').replace(/[’']/g,'').replace(/\bver\.?\s*/g,'ver ').replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean).map(w=>({ii:'2',iii:'3',iv:'4'})[w]||w);
+const loadKits=()=>KITS?Promise.resolve(KITS):kitsAsk||(kitsAsk=(async()=>{const r=await fetch(LINKS+'/reviews.json');if(!r.ok)throw 0;const j=await r.json();if(!Array.isArray(j.kits))return null;
+  const df=new Map(),kits=j.kits.map(([path,name,grade,s])=>{if(/\/wmf\d/.test(path))grade='Full Mechanics';const sec=j.sections[s]||'',extra=words((name.match(/\[[^\]]*\]|\([^)]*\)/g)||[]).join(' ')),all=words(name);return{path,name,grade,sec,w:[...new Set(all)],extra:new Set(extra),sw:new Set(words(sec))}});
+  for(const k of kits)for(const w of k.w)df.set(w,(df.get(w)||0)+1);const N=Math.max(kits.length,1),by=new Map();for(const k of kits)for(const w of k.w)(by.get(w)||by.set(w,[]).get(w)).push(k);
+  return KITS={kits,by,df,paths:new Set(kits.map(k=>k.path)),idf:w=>Math.log(1+N/(df.get(w)||.5))}})().finally(()=>kitsAsk=null));
+const near=(a,b)=>{if(Math.abs(a.length-b.length)>1)return false;if(a.length===b.length){const i=[...a].findIndex((x,n)=>x!==b[n]);if(i>=0&&a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))return true}let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++d>1)return false;if(a.length>b.length)i++;else if(a.length<b.length)j++;else{i++;j++}}return d+(a.length-i)+(b.length-j)<=1};
+const gradeKey=g=>gKey(g).replace(/^hg(uc|ce|ac|fc|aw|bf|bd)$/,'hg').replace(/^mgex$/,'mg');
+// kits that the site lists under another name than the one on the box
+const ALSO=[[/rx-?78\s*\(g\)\s*e\b/i,'Gundam EX'],[/rx-?78\s*\/?\s*\(?c\.?a\b/i,'Casval Custom Gundam'],[/rx-?78-2\b(\s*gundam)?/i,'Gundam']];
+// how alike the names are, weighing rare words most; a different grade counts against a kit
+function matches(c,max=3){if(!KITS)return[];const best=new Map(),also=ALSO.find(([r])=>r.test(c.name));for(const n of[c.name,...(also?[c.name.replace(also[0],' ')+' '+also[1]]:[])])for(const[q,k]of alike(c,n))best.set(k,Math.max(q,best.get(k)||0));
+  const out=[...best].map(([k,q])=>[q,k]).sort((a,b)=>b[0]-a[0]||a[1].name.length-b[1].name.length);return out.filter(x=>x[0]>=out[0][0]*.6).slice(0,max).map(x=>x[1])}
+function alike(c,name){const K=KITS,raw=words(name).filter(w=>!/^(mobile|suit|hg|mg|rg|pg|eg|sd|re100|hguc|hgce|hgbf|hgac|hgfc|hgaw|mgex|mgsd)$/.test(w)),mine=[];for(let i=0;i<raw.length;i++){const w=raw[i];if(K.df.has(w)){mine.push([w,1]);continue}const j=raw[i+1]&&w+raw[i+1];if(j&&K.df.has(j)){mine.push([j,1]);i++;continue}
+    const n=w.length>4&&[...K.df.keys()].find(x=>x.length>4&&near(w,x));mine.push([n||w,n?.85:1])}
+  const M=new Map(mine),A=[...M.keys()].reduce((a,w)=>a+K.idf(w)*(K.df.has(w)?1:.35),0);if(!A)return[];const g=gradeKey(c.grade||''),sr=c.series&&seriesOf(c.series),sw=new Set(words([c.series,...(sr?[sr[1],...sr[4]]:[])].join(' ')).filter(w=>w.length>2&&!/^(gundam|mobile|suit|the)$/.test(w))),seen=new Set(),out=[];
+  for(const w of M.keys())for(const k of K.by.get(w)||[]){if(seen.has(k))continue;seen.add(k);let s=0,B=0;for(const x of k.w){const v=K.idf(x);B+=v*(k.extra.has(x)&&!M.has(x)?.5:1);if(M.has(x))s+=v*M.get(x)}
+    let q=2*s/(A+B);const kg=gradeKey(k.grade);if(g&&g!==kg)q*=kg?.5:.8;if(sw.size&&[...sw].some(x=>k.sw.has(x)))q+=.08;const rare=g&&g===kg&&k.w.some(x=>M.has(x)&&K.df.get(x)<12&&!/^\d+$/.test(x));if(q>=(rare?.36:.5))out.push([q,k])}
+  return out}
+const kitUrl=k=>'https://www.dalong.net/reviews/'+k.path;
+// the English page of a review, when the list knows there is one
+const inEnglish=u=>{if(!KITS||!u)return u;const p=u.slice('https://www.dalong.net/reviews/'.length),e=p.replace(/(_[ej])?\.html?$/,'_e.htm');return KITS.paths.has(e)?kitUrl({path:e}):u};
+const calm=t=>t.replace(/[A-Z][A-Z']+/g,(w,i)=>/^(HG\w*|MGSD|MGEX|MG|RG|PG|EG|SD|RE|BB|MSV|AGE|SEED|UC|OO|ZZ|EW|AOZ|MS)$/.test(w)?w:i&&/^(THE|OF|IN|FROM|AND)$/.test(w)?w.toLowerCase():w[0]+w.slice(1).toLowerCase());
+const kitLine=(k,...b)=>el('div',{className:'rvo'},el('span',{},k.name,el('small',{textContent:[k.grade&&!new RegExp('\\b'+k.grade).test(k.sec)?k.grade:'',(/^hg\/h(\d+)\//.exec(k.path)||[]).slice(1).map(n=>'No. '+n)[0],calm(k.sec)].filter(Boolean).join(', ')})),el('div',{className:'rvb'},el('a',{className:'btn',href:kitUrl(k),target:'_blank',rel:'noopener',textContent:'Check','aria-label':'Check '+k.name+' on dalong.net'}),...b));
+const kitError=()=>navigator.onLine===false?'Suggestions need a connection. You can still paste a link.':'Suggestions are not available right now. You can still paste a link.';
+
+/* on the edit form */
+let rvT=0;const rvSay=t=>$('rvs').replaceChildren(...(t?[el('span',{className:'meta',textContent:t})]:[]));
+async function suggest(){const I=$('k-review'),name=$('k-name').value.trim(),u=reviewUrl(I.value);if(!$('ed').open)return;
+  if(I.value.trim()){const k=u&&KITS?.kits.find(k=>kitUrl(k)===inEnglish(u));if(!k)return rvSay('');const b=el('button',{type:'button',textContent:'Remove',onclick:()=>{I.value='';suggest()}});return $('rvs').replaceChildren(kitLine(k,b))}
+  if(name.length<2)return rvSay('Fill in the kit name and grade to see matching reviews here.');if(!KITS)rvSay('Looking for reviews');
+  try{if(!await loadKits())return rvSay('The review list is being put together. Try again in a minute, or paste a link.')}catch{return rvSay(kitError())}
+  if($('k-name').value.trim()!==name||I.value.trim())return;const hit=matches({name,grade:$('k-grade').value,series:$('k-series').value});if(!hit.length)return rvSay('No match yet. Check the name and grade, or paste a link.');
+  $('rvs').replaceChildren(...hit.map(k=>kitLine(k,el('button',{type:'button',className:'go',textContent:'Attach','aria-label':'Attach '+k.name,onclick:()=>{I.value=kitUrl(k);suggest()}}))))}
+const suggestSoon=()=>{clearTimeout(rvT);rvT=setTimeout(suggest,350)};
+for(const i of['k-name','k-grade','k-series','k-review'])for(const t of['input','change'])$(i).addEventListener(t,suggestSoon);
+new MutationObserver(()=>{if($('ed').open)suggest()}).observe($('ed'),{attributes:true,attributeFilter:['open']});
+$('k-review').addEventListener('change',()=>{const u=reviewUrl($('k-review').value);if(u)$('k-review').value=inEnglish(u)});
+
+/* for every card that has none */
+const setReview=async(c,u)=>{await db.doc('cards/'+c.id).update({review:u});const now=cards.find(q=>q.id===c.id);if(now)now.review=u;c.review=u};
+async function findAll(){const L=$('rvl'),M=$('rvm');L.replaceChildren();M.textContent='Looking for reviews';$('rv').showModal();$('rv').scrollTop=0;
+  try{if(!await loadKits()){M.textContent='The review list is being put together. Try again in a minute.';return}}catch{M.textContent=navigator.onLine===false?'This needs a connection.':'The review list is not available right now. Try again later.';return}
+  const todo=ordered().map(x=>x[1]).filter(c=>!reviewUrl(c.review)).map(c=>[c,matches(c)]).sort((a,b)=>!a[1].length-!b[1].length);let left=todo.length;
+  const count=()=>{const n=todo.filter(x=>x[1].length&&!x[0].review).length,no=todo.filter(x=>!x[1].length).length;M.textContent=!cards.length?'There are no cards in the binder yet.':!todo.length?'Every card already has a review.':[n?`${n} ${n===1?'card has':'cards have'} a possible match. Attach the right one, or leave it.`:'No more matches to go through.',no?`${no} ${no===1?'card has':'cards have'} no match.`:''].filter(Boolean).join(' ')};
+  L.replaceChildren(...todo.map(([c,hit])=>{const box=el('div',{className:'rvw'}),head=el('b',{},c.name,el('small',{textContent:[meta(c),c.series].filter(Boolean).join(', ')}));
+    const paint=all=>{const on=reviewUrl(c.review),act=async(b,u)=>{b.disabled=true;try{await setReview(c,u)}catch(e){toast('That was not saved. '+(e.message||''))}paint(all);count()};
+      if(on){const k=hit.find(k=>kitUrl(k)===on)||{name:'Review attached',path:on.slice(31),grade:'',sec:''},b=el('button',{textContent:'Undo'});b.onclick=()=>act(b,'');const l=kitLine(k,b);l.querySelector('small').textContent='Attached';box.replaceChildren(head,l);return}
+      box.replaceChildren(head,...(all?hit:hit.slice(0,1)).map(k=>{const b=el('button',{className:'go',textContent:'Attach'});b.setAttribute('aria-label','Attach '+k.name);b.onclick=()=>act(b,kitUrl(k));return kitLine(k,b)}),
+        ...(hit.length>1&&!all?[el('button',{className:'more',textContent:hit.length===2?'1 other match':`${hit.length-1} other matches`,onclick:()=>paint(true)})]:[]),
+        ...(!hit.length?[el('button',{className:'more',textContent:'Paste a link',onclick:()=>{$('rv').close();$('ld').close();edit(c,null,'k-review')}})]:[]))};
+    paint(false);return el('li',{},el('img',{src:src(c.front),alt:'',loading:'lazy'}),box)}));count()}
+$('rvgo').onclick=findAll;$('rvx').onclick=()=>$('rv').close();
 
 /* ---------- install and offline ---------- */
 if('serviceWorker'in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));

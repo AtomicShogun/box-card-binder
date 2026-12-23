@@ -33,7 +33,7 @@ async function unpack(request) {
   for (const f of d.files) { if (!NAME.test(f?.name) || files[f.name] || !Number.isInteger(f.size) || f.size < 100 || off + f.size > body.length) throw bad(); const type = kind(body.subarray(off, off + 12)); if (!type) throw new Refuse(415, 'Only JPEG, PNG and WebP pictures can be shared.'); files[f.name] = { off, size: f.size, type }; off += f.size; }
   if (off !== body.length || !files.front || !files.preview) throw bad();
   const c = d.card || {}, name = str(c.name, 120).trim(); if (!name) throw bad();
-  return { body, details: { name, meta: str(c.meta, 60), series: str(c.series, 120), done: str(c.done, 40), notes: str(c.notes, 4000), binder: str(c.binder, 60), link: /^https:\/\/[^\s"<>]{3,800}$/.test(c.link) ? c.link : '', finish: ['gloss', 'matte', 'holo'].includes(c.finish) ? c.finish : 'gloss', corner: Number.isFinite(c.corner) ? Math.min(.15, Math.max(0, c.corner)) : .048, land: !!c.land, files } };
+  return { body, details: { name, meta: str(c.meta, 60), series: str(c.series, 120), done: str(c.done, 40), notes: str(c.notes, 4000), binder: str(c.binder, 60), link: /^https:\/\/[^\s"<>]{3,800}$/.test(c.link) ? c.link : '', ...(REVIEW.test(c.review) ? { review: c.review } : {}), finish: ['gloss', 'matte', 'holo'].includes(c.finish) ? c.finish : 'gloss', corner: Number.isFinite(c.corner) ? Math.min(.15, Math.max(0, c.corner)) : .048, land: !!c.land, files } };
 }
 // a daily allowance, for each sender and for everyone together; addresses are kept only as a scrambled code for two days
 async function allowance(request, env) {
@@ -50,6 +50,28 @@ async function owner(request, env, id) {
   const m = await env.CARDS.get('m:' + id, 'json'); if (!m) throw new Refuse(404, 'That card is no longer online.');
   if (!same(await hash(bearer(request)), m.key)) throw new Refuse(403, 'Only the device that shared this card can change it.'); return m;
 }
+/* ---------- the list of Dalong reviews ---------- */
+// Names and page addresses only, read from the public catalogue pages of dalong.net, so the app can suggest a kit's review. The reviews themselves stay on that site.
+const REVIEW = /^https:\/\/www\.dalong\.net\/reviews\/[\w\/.-]{3,160}\.html?$/, DALONG = 'https://www.dalong.net', READER = 'BoxCardBinder/1.0 (+https://atomicshogun.github.io/box-card-binder/)';
+const WEEK = 7 * 864e5, KIT_PAGES = 30, KIT_START = ['hg/hg_cata_e', 'mg/mg_cata_e', 'rg/rg_cata_e', 'cg/cglist_e', 'cg/cg_cata_e', 'etc/getc_cata_e', 'bf/bf_cata_e', 'ib/ib_cata_e', 'seed/seed_cata_e', '00/00_cata_e', 'age/age_cata_e', 'pg/pg_cata_e', 'sd/sd_cata_e', 'old/old_cata_e', 'index_e'].map(p => `/reviews/${p}.htm`);
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }, plain = t => t.replace(/<[^>]*>/g, ' ').replace(/&(#x?[\da-f]+|\w+);/gi, (m, e) => e[0] === '#' ? String.fromCodePoint(Math.min(0x10ffff, e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : +e.slice(1)) || 32) : ENT[e.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
+const gradeIn = t => [[/mgsd/i, 'MGSD'], [/mgex/i, 'MGEX'], [/re ?\/ ?100/i, 'RE100'], [/full mechanics/i, 'Full Mechanics'], [/entry grade|\beg\b/i, 'EG'], [/perfect grade|\bpg\b/i, 'PG'], [/real grade|\brg\b/i, 'RG'], [/master grade|\bmg\b/i, 'MG'], [/high grade|\bhg[a-z]{0,2}\b/i, 'HG'], [/\bsd\b|bb senshi/i, 'SD']].find(([r]) => r.test(t || ''))?.[1] || '';
+function kitsOn(html, address) { // [{ path, name, grade, section }] and further catalogue pages
+  const kits = new Map(), more = new Set(); let big = '', sub = '', row = ''; const dir = address.split('/')[2], own = { hg: 'HG', mg: 'MG', rg: 'RG', pg: 'PG', sd: 'SD' };
+  for (const m of html.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1>/gi, '').matchAll(/<h([1-4])\b[^>]*>([\s\S]*?)<\/h\1>|<(tr)\b|<td\b[^>]*>\s*([^<]{1,20}?)\s*<\/td>|<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+    if (m[1]) { const t = plain(m[2]).replace(/^[^\w(]+/, '').slice(0, 80); if (+m[1] > 2) sub = t; else { big = +m[1] > 1 ? t : ''; sub = ''; } continue; }
+    if (m[3]) { row = ''; continue; } if (m[4]) { row = gradeIn(m[4]) || row; continue; }
+    const h = /href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(m[5]); if (!h) continue; let u; try { u = new URL(plain(h[1] ?? h[2] ?? h[3]), DALONG + address); } catch { continue; } if (!/^(www\.)?dalong\.net$/.test(u.hostname)) continue;
+    if (/^\/reviews\/[a-z0-9]+\/(?!metc)[a-z0-9]+_cata_e\.htm$/.test(u.pathname)) { more.add(u.pathname); continue; }
+    const k = /^\/reviews\/([\w-]+\/[\w-]+\/([\w-]+?)(?:_p)?(?:_e)?\.htm)$/.exec(u.pathname); if (!k || /_i(_e)?\.htm$/.test(k[1])) continue;
+    const alt = plain(/<img\b[^>]*\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(m[6])?.slice(1).find(Boolean) || ''), text = plain(m[6]), tagged = alt && text !== alt && text.endsWith(alt), name = (tagged ? alt : text || alt).slice(0, 120); if (name.length < 2) continue;
+    const cg = { cgm: 'MG', cgh: 'HG', cgr: 'RG', cgre: 'RE100', cgp: 'PG', cgs: 'SD' }[/^cg[a-z]+/.exec(k[2])?.[0]], grade = gradeIn(tagged ? text.slice(0, -alt.length) : '') || row || gradeIn(sub) || gradeIn(big) || own[dir] || cg || own[k[1].split('/')[0]] || '', old = kits.get(k[1]);
+    if (!old) kits.set(k[1], { path: k[1], name, grade, section: [big, sub].filter(Boolean).join(' / ') }); else if (!old.grade) old.grade = grade;
+  }
+  return { kits: [...kits.values()], more: [...more] };
+}
+// true unless robots.txt asks readers like this one to stay away from the address
+function welcome(robots, path) { let mine = false, was = false, best = ['', true]; for (const l of robots.split(/\r?\n/)) { const [, f, v] = /^\s*([\w-]+)\s*:\s*([^#]*?)\s*(?:#.*)?$/.exec(l) || []; if (!f) continue; const k = f.toLowerCase(); if (k === 'user-agent') { if (!was) mine = false; was = true; if (v === '*' || /boxcardbinder/i.test(v)) mine = true; continue; } was = false; if (mine && v && (k === 'disallow' || k === 'allow') && new RegExp('^' + v.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\\\$$/, '$')).test(path) && v.length >= best[0].length) best = [v, k === 'allow']; } return best[1]; }
 /* ---------- shared binders ---------- */
 const PIECE = 18e5; // storage takes at most 2 MB at a time, so longer moving pictures are kept in pieces
 const PHOTO = 2 * MB, MOTION = 4 * MB, BINDER = 200 * MB, EVERYTHING = 4400 * MB, DAILY = 400 * MB, LIST = 1.5 * MB, CARDS_MAX = 600, NEW_PER_DAY = 6, NEW_ALL = 60, FILE = /^[\w-]{1,64}$/;
@@ -62,7 +84,7 @@ function tidy(d) {
   const pens = ['#1b1c20', '#c8261f', '#1f4e9c'], l = d.label, spots = new Set(), ids = new Set();
   const cards = d.cards.map(c => {
     const name = str(c?.name, 120).trim(), front = file(c?.front), pos = c?.pos; if (!name || !front || !Number.isInteger(pos) || pos < 0 || pos >= 9000 || spots.has(pos) || !FILE.test(c.id) || ids.has(c.id)) throw bad(); spots.add(pos); ids.add(c.id);
-    return { id: c.id, pos, name, grade: str(c.grade, 30), scale: str(c.scale, 20), series: str(c.series, 120), done: /^\d{4}-\d{2}-\d{2}$/.test(c.done) ? c.done : '', finish: pick(c.finish, ['gloss', 'matte', 'holo']), notes: str(c.notes, 4000), link: /^https:\/\/[^\s"<>]{3,800}$/.test(c.link) ? c.link : '', land: !!c.land, corner: num(c.corner, 0, .15, .048), front, back: file(c.back), photos: (Array.isArray(c.photos) ? c.photos : []).slice(0, 8).map(file).filter(Boolean) };
+    return { id: c.id, pos, name, grade: str(c.grade, 30), scale: str(c.scale, 20), series: str(c.series, 120), done: /^\d{4}-\d{2}-\d{2}$/.test(c.done) ? c.done : '', finish: pick(c.finish, ['gloss', 'matte', 'holo']), notes: str(c.notes, 4000), link: /^https:\/\/[^\s"<>]{3,800}$/.test(c.link) ? c.link : '', ...(REVIEW.test(c.review) ? { review: c.review } : {}), land: !!c.land, corner: num(c.corner, 0, .15, .048), front, back: file(c.back), photos: (Array.isArray(c.photos) ? c.photos : []).slice(0, 8).map(file).filter(Boolean) };
   });
   const binder = { title: str(d.title, 50).trim() || 'Box card binder', name: str(d.name, 40).trim(), fabric: pick(d.fabric, ['Charcoal', 'Red', 'Navy', 'Olive', 'Gray']), cover: d.cover?.id ? { id: file(d.cover.id), fit: pick(d.cover.fit, ['frame', 'full']) } : null, preview: file(d.preview), motion: file(d.motion),
     label: l && typeof l === 'object' ? { a: str(l.a, 40), b: str(l.b, 60), pen: pick(l.pen, pens), ink: (Array.isArray(l.ink) ? l.ink : []).filter(k => typeof k?.d === 'string' && /^M[\d. L-]+$/.test(k.d)).map(k => ({ d: k.d, c: pick(k.c, pens) })) } : null, cards };
@@ -126,6 +148,29 @@ export class Registry extends DurableObject {
   grow(id, size) { if (this.total(id) + size > EVERYTHING) return false; this.sql.exec('UPDATE binders SET size=? WHERE id=?', size, id); return true; }
   note(id, b) { this.sql.exec('INSERT OR REPLACE INTO binders VALUES(?,?,?,?,?,?)', id, b.size, b.at, b.title, b.name, b.cards); }
   forget(id) { this.sql.exec('DELETE FROM binders WHERE id=?', id); }
+  // the review list: kept for a week, then read again one page per alarm, a second and a half apart. The old list stays in use until a complete new one is there.
+  async kits() {
+    const kv = this.ctx.storage.kv, at = kv.get('kitsAt') || 0, now = Date.now(); if (now - at > WEEK && now - (kv.get('kitsTry') || 0) > (at ? 6 : 1) * 36e5) {
+      this.sql.exec('CREATE TABLE IF NOT EXISTS kits(path TEXT PRIMARY KEY, name TEXT, grade TEXT, section TEXT)'); this.sql.exec('CREATE TABLE IF NOT EXISTS kitpages(page TEXT PRIMARY KEY, done INTEGER)'); this.sql.exec('CREATE TABLE IF NOT EXISTS kitlist(id INTEGER PRIMARY KEY, body TEXT)');
+      this.sql.exec('DELETE FROM kits'); this.sql.exec('DELETE FROM kitpages'); for (const p of KIT_START) this.sql.exec('INSERT INTO kitpages VALUES(?,0)', p); kv.put('kitsTry', now); kv.delete('kitsRobots'); await this.ctx.storage.setAlarm(now);
+    }
+    return at ? this.sql.exec('SELECT body FROM kitlist WHERE id=1').toArray()[0]?.body || null : null;
+  }
+  async alarm() {
+    const kv = this.ctx.storage.kv, next = this.sql.exec('SELECT page FROM kitpages WHERE done=0 ORDER BY rowid LIMIT 1').toArray()[0]?.page, read = async p => { const r = await fetch(DALONG + p, { headers: { 'user-agent': READER }, signal: AbortSignal.timeout(20000) }); return { r, u: r.ok ? new Uint8Array(await r.arrayBuffer()) : null }; };
+    if (next) {
+      let found = -1; try {
+        let rules = kv.get('kitsRobots'); if (rules === undefined) { const { r, u } = await read('/robots.txt'); if (!u && r.status >= 500) throw new Error('robots.txt ' + r.status); rules = u && !/html/i.test(r.headers.get('content-type') || '') ? new TextDecoder().decode(u).slice(0, 5e4) : ''; kv.put('kitsRobots', rules); }
+        if (welcome(rules, next)) { const { r, u } = await read(next); if (u && u.length < 6 * MB) { const cs = /charset=["']?([\w-]+)/i.exec((r.headers.get('content-type') || '') + ' ' + new TextDecoder('latin1').decode(u.subarray(0, 2000)))?.[1] || 'utf-8'; let d; try { d = new TextDecoder(cs); } catch { d = new TextDecoder(); }
+          const { kits, more } = kitsOn(d.decode(u), next); found = kits.length; if (!found) { const h = d.decode(u), i = Math.max(0, h.search(/_p_e\.htm/i)); console.log(JSON.stringify({ message: 'no kits on review page', page: next, near: h.slice(Math.max(0, i - 400), i + 500) })); } for (const k of kits) this.sql.exec("INSERT INTO kits VALUES(?,?,?,?) ON CONFLICT(path) DO UPDATE SET grade=CASE WHEN kits.grade='' THEN excluded.grade ELSE kits.grade END, section=CASE WHEN kits.section='' THEN excluded.section ELSE kits.section END", k.path, k.name, k.grade, k.section);
+          for (const p of more) if (this.sql.exec('SELECT count(*) AS n FROM kitpages').one().n < KIT_PAGES) this.sql.exec('INSERT OR IGNORE INTO kitpages VALUES(?,0)', p); } else console.log(JSON.stringify({ message: 'review page skipped', page: next, status: r.status })); }
+        else console.log(JSON.stringify({ message: 'review page not allowed by robots.txt', page: next }));
+      } catch (e) { console.error(JSON.stringify({ message: 'review page failed', page: next, error: String(e.message) })); }
+      if (found >= 0) console.log(JSON.stringify({ message: 'review page read', page: next, kits: found })); this.sql.exec('UPDATE kitpages SET done=1 WHERE page=?', next); await this.ctx.storage.setAlarm(Date.now() + 1500); return;
+    }
+    const all = this.sql.exec('SELECT * FROM kits ORDER BY rowid').toArray(), was = kv.get('kitsCount') || 0; if (all.length < Math.max(100, was * .6)) { console.error(JSON.stringify({ message: 'review list too short, kept the old one', kits: all.length, was })); return; }
+    const sections = [...new Set(all.map(k => k.section))], body = JSON.stringify({ at: Date.now(), sections, kits: all.map(k => [k.path, k.name, k.grade, sections.indexOf(k.section)]) }); this.sql.exec('INSERT OR REPLACE INTO kitlist VALUES(1,?)', body); await this.env.CARDS.put('r:list', body); kv.put('kitsAt', Date.now()); kv.put('kitsCount', all.length); this.sql.exec('DELETE FROM kits'); console.log(JSON.stringify({ message: 'review list ready', kits: all.length, bytes: body.length }));
+  }
   all() { return { total: this.total(''), binders: this.sql.exec('SELECT * FROM binders ORDER BY at DESC LIMIT 500').toArray() }; }
 }
 const told = a => { if (a.no) { const e = new Refuse(a.no, a.why); e.more = a; throw e; } return a; };
@@ -247,6 +292,7 @@ async function route(request, env) {
   if (get && p === '/') return Response.redirect(env.APP_URL, 302);
   if (get && p === '/admin') return new Response(ADMIN, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...guard, 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" } });
   if (get && (m = /^\/logo\/([a-z0-9]{1,20})$/.exec(p))) return logo(env, m[1]);
+  if (get && p === '/reviews.json') { const list = await env.REGISTRY.getByName('all').kits(); return new Response(list || '{"wait":true}', { headers: { 'content-type': 'application/json', 'cache-control': list ? 'public, max-age=43200' : 'no-store', ...guard, 'access-control-allow-origin': '*' } }); }
   if (get && p === '/admin.js') return new Response(ADMINJS, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-store', ...guard } });
   if (get && p === '/api/admin/cards') { await admin(request, env); const l = await env.CARDS.list({ prefix: 'm:', limit: 100, cursor: url.searchParams.get('cursor') || undefined }); return json({ cards: l.keys.map(k => ({ id: k.name.slice(2), ...k.metadata })), cursor: l.list_complete ? '' : l.cursor }); }
   if (request.method === 'DELETE' && (m = /^\/api\/admin\/cards\/([a-z0-9]+)$/.exec(p)) && ID.test(m[1])) { await admin(request, env); await drop(env, m[1]); return json({ ok: true }); }
@@ -273,6 +319,8 @@ async function route(request, env) {
   throw new Refuse(404, 'gone');
 }
 export default {
+  // a timer, four times a day: starts reading the review list again once it is a week old
+  async scheduled(event, env) { await env.REGISTRY.getByName('all').kits(); },
   async fetch(request, env) {
     const url = new URL(request.url), api = /^\/api\/(cards|binders)/.test(url.pathname), from = new URL(env.APP_URL).origin, cors = api && request.headers.get('origin') === from ? { 'access-control-allow-origin': from, vary: 'origin' } : {};
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET, POST, PUT, DELETE', 'access-control-allow-headers': 'authorization, content-type', 'access-control-max-age': '86400' } });

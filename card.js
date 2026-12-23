@@ -17,6 +17,7 @@
   const info = el('main', {}, el('h1', { textContent: c.name })); if (c.meta) info.append(el('span', { className: 'tag', textContent: c.meta })); for (const t of lines.slice(c.meta ? 1 : 0)) info.append(el('p', { textContent: t }));
   if (c.notes) info.append(el('p', { className: 'notes', textContent: c.notes }));
   if (/^https:\/\/\S+$/.test(c.link)) info.append(el('a', { className: 'btn', href: c.link, target: '_blank', rel: 'noopener', textContent: 'View instructions' }));
+  if (/^https:\/\/www\.dalong\.net\/reviews\/[\w\/.-]+$/.test(c.review || '')) info.append(el('a', { className: 'btn', href: c.review, target: '_blank', rel: 'noopener', textContent: 'Dalong review' }));
   const pics = (c.photos || []).map(safe).filter(Boolean);
   if (pics.length) { const big = el('dialog', { className: 'big' }), im = el('img', { alt: '' }); big.append(im); big.onclick = () => big.close(); info.append(el('h2', { textContent: pics.length > 1 ? 'Build photos' : 'Build photo' }), el('div', { className: 'pics' }, ...pics.map((p, i) => { const b = el('button', { onclick() { im.src = p; im.alt = `Finished build, photo ${i + 1}`; big.showModal(); } }, el('img', { src: p, alt: `Finished build, photo ${i + 1}`, loading: 'lazy' })); return b; })), big); }
   info.append(el('footer', {}, el('span', { textContent: 'From ' + (c.binder || 'a box card binder') + '. ' }), el('a', { href: /^https:\/\/[^\s]+$/.test(c.home) ? c.home : '../../', textContent: 'Make your own binder' })));
