@@ -189,7 +189,8 @@ async function binders(request, env, url, p, get) { // everything under /api/bin
   }
   if ((m = /^\/api\/binders\/([a-z0-9]+)(\/files(?:\/([\w-]+))?)?$/.exec(p)) && ID.test(m[1])) {
     const b = at(m[1]), open = { 'access-control-allow-origin': '*' };
-    if (get && m[3]) { const f = FILE.test(m[3]) && await b.file(m[3]); if (!f) throw new Refuse(404, 'That picture is no longer shared.'); return new Response(f.data, { headers: { 'content-type': f.type, 'cache-control': 'public, max-age=604800, immutable', ...guard, ...open, 'cross-origin-resource-policy': 'cross-origin', 'content-security-policy': "default-src 'none'" } }); }
+    if (get && m[3]) { let f = FILE.test(m[3]) && await b.file(m[3]), late = false; if (!f && /^(mv-|p)[a-z0-9]+-[a-z0-9]+$/.test(m[3])) { const v = (await b.read())?.binder, now = v && (m[3][0] === 'm' && v.motion || v.preview); f = now && await b.file(now); late = true; } // links already posted ask for the preview they first saw, so they get the current one
+      if (!f) throw new Refuse(404, 'That picture is no longer shared.'); return new Response(f.data, { headers: { 'content-type': f.type, 'cache-control': late ? 'public, max-age=60' : 'public, max-age=604800, immutable', ...guard, ...open, 'cross-origin-resource-policy': 'cross-origin', 'content-security-policy': "default-src 'none'" } }); }
     if (get && m[2]) { const a = told(await b.have(await key())); return json({ n: a.n, files: a.files }); }
     if (get) {
       const seen = +(url.searchParams.get('n') || 0); if (seen && await b.version() === seen) return json({ n: seen, same: true });
@@ -312,7 +313,7 @@ async function route(request, env) {
     const c = await env.CARDS.get('m:' + m[1], 'json'); if (!c) throw new Refuse(404, 'gone');
     if (m[2] === '') return page(env, url, m[1], c, !small(request) && !!c.files.motion);
     if (m[2] === 'card.json') { const { files, key, at, n, ...d } = c, v = k => files[k] ? `${k}?v=${n}` : null; const sr = seriesOf(d.series); return json({ ...d, ...(sr && sr[3] !== '-' ? { logo: '/logo/' + sr[0] + '?v=2' } : {}), home: env.APP_URL, front: v('front'), back: v('back'), photos: Object.keys(files).filter(k => k.startsWith('build-')).map(v) }); }
-    const f = c.files[m[2] === 'motion.webp' ? 'motion' : m[2]]; if (!f) throw new Refuse(404, 'gone');
+    const f = m[2] === 'motion.webp' ? c.files.motion || c.files.preview : c.files[m[2]]; if (!f) throw new Refuse(404, 'gone');
     const all = await env.CARDS.get('f:' + m[1], 'arrayBuffer'); if (!all) throw new Refuse(404, 'gone');
     return new Response(new Uint8Array(all, f.off, f.size), { headers: { 'content-type': f.type, 'cache-control': url.searchParams.get('v') === String(c.n) ? 'public, max-age=86400' : 'public, max-age=60', ...guard, 'content-security-policy': "default-src 'none'" } });
   }
