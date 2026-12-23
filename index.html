@@ -188,6 +188,8 @@ footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap
 <fieldset id="fabs"><legend>Binder fabric</legend></fieldset>
 <h3>Dalong reviews</h3><p class="meta" style="margin:0">Match your cards with their reviews on dalong.net. You approve each one.</p>
 <div class="row"><button id="rvgo">Find reviews for my cards</button></div>
+<style>#syn{display:grid;gap:12px}#syn p{margin:0}#syn form{display:flex;gap:8px}#syn form input{flex:1;font:600 20px/1.3 "Public Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase}#syn .code{font:700 32px/1.2 "Public Sans",sans-serif;letter-spacing:.08em;user-select:all;-webkit-user-select:all}#syn .bad{color:#ffb4ae}</style>
+<h3>Sync between devices</h3><div id="syn"></div>
 <h3>Backup</h3><p id="bkt" class="meta" style="margin:0">Your cards are kept only on this device, in this browser. Save a backup now and then, or to move to another device.</p>
 <div class="row"><button id="bks">Save backup</button><label class="btn"><span>Restore a backup</span><input type="file" id="bkf" accept=".zip,application/zip"></label></div>
 <div class="row" id="bkq" hidden><span id="bkm"></span><button id="bky" class="go">Restore</button><button id="bkn">Cancel</button></div>
@@ -359,7 +361,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 <dialog id="lb" class="fullv" aria-labelledby="lbh"><div class="bar"><h2 id="lbh">Build photos</h2><button id="lp">Previous</button><button id="ln">Next</button><button id="lc">Close</button></div><div id="lbs" tabindex="0"></div></dialog>
 <div id="toast" role="status" hidden></div>
 
-<script src="store.js"></script>
+<script src="store.js?v=2"></script>
 <script>
 {
 const $=i=>document.getElementById(i), still=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -1071,7 +1073,7 @@ return{turnPic,ripplePic}})();
 const okId=i=>/^[a-z0-9]{10}$/.test(i),okShare=s=>s&&okId(s.id)&&/^[a-z0-9]{32}$/.test(s.key)?{id:s.id,key:s.key,name:String(s.name||'').slice(0,40),photos:s.photos!==false,notes:!!s.notes,n:+s.n||0,sig:'',at:+s.at||0}:null;
 const okFriend=f=>f&&okId(f.id)?{id:f.id,title:String(f.title||'Box card binder').slice(0,50),name:String(f.name||'').slice(0,40),fabric:FABS[f.fabric]?f.fabric:'Charcoal',seen:(Array.isArray(f.seen)?f.seen:[]).filter(i=>typeof i==='string').slice(0,600),added:+f.added||Date.now()}:null;
 const NOMOVE='Up to date, but the moving preview could not be made on this device. Your link shows the still picture. Reopen the app to try again.';
-let syLost=0; // two devices at once can clear each other's fresh photos; sending again at once settles it
+let syLoose=-1,syLost=0; // two devices at once can clear each other's fresh photos; sending again at once settles it
 let syMade=null,syNo='',syNow='',syWaits=false,SHARE=null,FR=[],syT=0,syBusy=false,syAgain=false,syMsg='',syClash=false,looks=new Map();
 const code=i=>i.slice(0,5)+'-'+i.slice(5),codeIn=t=>{t=t.trim().toLowerCase();const m=/(?:\/b\/|#b=)([a-z0-9]{10})(?![a-z0-9])/.exec(t);if(m)return m[1];t=t.replace(/[\s-]/g,'');return okId(t)?t:''};
 const once=path=>new Promise((r,j)=>{const u=db.doc(path).onSnapshot(s=>{r(s.exists?s.data():null);setTimeout(()=>u())},j)});
@@ -1095,12 +1097,13 @@ async function sync(force){if(!SHARE||!db||!loaded||!cfgOk||!LINKS)return;if(syB
   const job=async()=>{const s=await once('share/main');if(!s){SHARE=null;return}
     const lost=new Set(),key=s.key,U='/api/binders/'+s.id;let b=bundle(s,lost),sig=syNow=mark(JSON.stringify(b.doc));const topOf=d=>JSON.stringify([d.title,d.name,d.cards.length,d.cards.slice(0,5).map(c=>[c.front,c.corner])]),same=sig===s.sig&&!force;if(same){const t=mark(topOf(b.doc));if(s.mo===t)return say('');if(syNo===t)return say(NOMOVE)}
     if(!s.n)say('Getting your binder ready');else if(!same)say('Updating');
-    const at=await service('GET',U+'/files',null,key);if(at.n!==s.n&&!force){syClash=true;return say('This binder was also updated from another device, so this one has stopped sharing its changes.')}
+    const at=await service('GET',U+'/files',null,key);if(at.n!==s.n&&synced()&&syLoose!==at.n){syLoose=at.n;await syncNow();retry=1200;return}
+    if(at.n!==s.n&&!force&&!synced()){syClash=true;return say('This binder was also updated from another device, so this one has stopped sharing its changes.')}
     const have=new Set(at.files),todo=[...b.files].filter(([f])=>!have.has(f));let n=0;
     const send=async(name,blob)=>{for(let t=0;;t++)try{return await service('PUT',U+'/files/'+name,blob,key)}catch(e){if(e.status!==429||t>3||/tomorrow/.test(e.message))throw e;await new Promise(r=>setTimeout(r,15000))}};
     const lane=async()=>{for(let t;t=todo.shift();){const[f,max]=t;let p;try{p=await small(f,max)}catch{lost.add(f);continue}await send(f,p);n++;if(b.files.size>1)say(`${s.n?'Updating':'Sharing'} photo ${n} of ${n+todo.length}`)}};
     await Promise.all([lane(),lane(),lane()]);if(lost.size)b=bundle(s,lost);
-    const top=topOf(b.doc),tm=mark(top),pv='p'+tm,mv='mv-'+tm;let v=s.n;const put=async(motion,adding=false)=>{const done=await service('PUT',U,JSON.stringify({base:force&&v===s.n?at.n:v,binder:{...b.doc,preview:pv,motion},same:adding}),key),now=await once('share/main');v=done.n;syLost=0;if(now?.id===s.id){SHARE={...SHARE,...now,n:done.n,at:done.at,sig};await keepShare({n:done.n,at:done.at,sig,...(motion?{mo:tm}:{})})}syClash=false};
+    const top=topOf(b.doc),tm=mark(top),pv='p'+tm,mv='mv-'+tm;let v=s.n;const put=async(motion,adding=false)=>{const done=await service('PUT',U,JSON.stringify({base:(force||synced())&&v===s.n?at.n:v,binder:{...b.doc,preview:pv,motion},same:adding}),key),now=await once('share/main');v=done.n;syLost=0;if(now?.id===s.id){SHARE={...SHARE,...now,n:done.n,at:done.at,sig};await keepShare({n:done.n,at:done.at,sig,...(motion?{mo:tm}:{})})}syClash=false};
     if(!have.has(pv))await send(pv,await preview(b.doc));
     if(!same)await put(have.has(mv)?mv:null);
     // `mo` marks a moving picture that is really online (older versions kept `mv`, which could be wrong). syNo: could not be made here, so not tried again until the app is reopened
@@ -1111,6 +1114,7 @@ async function sync(force){if(!SHARE||!db||!loaded||!cfgOk||!LINKS)return;if(syB
     say(b.doc.cards.length&&syNo===tm?NOMOVE:'')};
   try{navigator.locks?await navigator.locks.request('binder-share',job):await job()}
   catch(e){if(e.status===404){await db.doc('share/main').delete();SHARE=null;say('');toast('Your shared binder is no longer online. Share it again to get a new link.')}
+    else if(e.status===409&&synced()){retry=2500}
     else if(e.status===409){syClash=true;say('This binder was also updated from another device, so this one has stopped sharing its changes.')}
     else{const off=navigator.onLine===false||!e.status;say(off?'Waiting for a connection. Changes will be shared when you are back online.':(e.message||'The shared copy could not be updated.')+(e.status===413||e.status===507?'':' It will try again soon.'));if(e.status!==413&&e.status!==507)retry=e.status===422&&syLost++<4?1500:off?6e4:3e5}}
   finally{syBusy=false;if(syAgain)soon(500);else if(retry)soon(retry);paintShare2()}}
@@ -1219,6 +1223,72 @@ async function findAll(){const L=$('rvl'),M=$('rvm');L.replaceChildren();M.textC
     paint(false);return el('li',{},el('img',{src:src(c.front),alt:'',loading:'lazy'}),box)}));count()}
 $('rvgo').onclick=findAll;$('rvx').onclick=()=>$('rv').close();
 
+/* ---------- sync between someone's own devices ---------- */
+// SY.r notes for every item: h = what is here, s = what the service has, t = when it was last changed here. h different from s means it still has to go up.
+// The newest change to an item wins. Items are written only once all their photos have arrived.
+let SY=null,syxLead=false,syxOther=false,syxMsg='',syxBad=false,syxBusy=false,syxMore=false,syxT=0,syxCode=null,syxAsk='',syxAt=0,syxSkew=0,syxQ=Promise.resolve();
+const SLICE=15e5,syMine=p=>/^((cards|friends)\/[\w-]{1,64}|(binder|share)\/main)$/.test(p),asText=d=>d===undefined?'':JSON.stringify(d),tag=t=>t?mark(t):null,synced=()=>!!SY;
+const filesOf=(p,d)=>!d?[]:p.startsWith('cards/')?[...new Set(idsOf(d))]:p==='binder/main'&&d.cover?.id?[d.cover.id]:[];
+const inLine=f=>syxQ=syxQ.catch(()=>{}).then(f),syHere=async()=>new Map([...await db.all()].filter(([p])=>syMine(p))),syClock=()=>Date.now()+syxSkew;
+const syNote=()=>SY?db.notes(SY):0;
+// spots what changed on this device, and when
+const syLook=()=>inLine(async()=>{if(!SY||!syxLead||!loaded)return;const now=await syHere(),gone=[];let n=0;
+  for(const[p,d]of now){const h=tag(asText(d)),r=SY.r[p]||(SY.r[p]={h:null,s:null,t:0});if(r.h!==h){r.h=h;r.t=syClock();n++}}
+  for(const p in SY.r)if(SY.r[p].h&&!now.has(p))gone.push(p);const lost=gone.filter(p=>p.startsWith('cards/')).length,had=Object.keys(SY.r).filter(p=>p.startsWith('cards/')&&SY.r[p].h).length;
+  if(lost>3&&lost>had/2){for(const p of gone)delete SY.r[p];SY.n=0;n++;console.warn('cards went missing here, fetching them again',lost)} // nobody deletes that many at once: bring them back instead of deleting them everywhere
+  else for(const p of gone){SY.r[p].h=null;SY.r[p].t=syClock();n++}
+  if(n){await syNote();if(Object.values(SY.r).some(r=>r.h!==r.s)||!SY.n)syncSoon(2500)}});
+const syncSoon=(ms=2500)=>{if(!SY||!syxLead)return;clearTimeout(syxT);syxT=setTimeout(()=>syncNow(),ms)};
+const syxSay=(t,bad)=>{syxMsg=t||'';syxBad=!!bad;paintSync()};
+const syAsk=async(method,path,body,wait=0)=>{try{return await service(method,'/api/sync/'+SY.id+path,body,SY.key)}catch(e){if(e.status!==429||wait>4||/tomorrow/.test(e.message)||!SY)throw e;await new Promise(r=>setTimeout(r,13000));return syAsk(method,path,body,wait+1)}};
+async function fetchFile(id){if(MINE.assets.has(id))return;let size=1,type='',at=0;const parts=[];while(at<size){let r;for(let t=0;;t++){if(!SY)throw new Error('stopped');try{r=await fetch(`${LINKS}/api/sync/${SY.id}/files/${id}/${parts.length}`,{headers:{authorization:'Bearer '+SY.key}})}catch{const e=new Error('offline');throw e}if(r.status!==429||t>4)break;await new Promise(y=>setTimeout(y,13000))}
+    if(!r.ok){const e=new Error('A photo could not be fetched.');e.status=r.status===404?410:r.status;throw e}size=+r.headers.get('x-size');type=r.headers.get('x-type');const b=await r.arrayBuffer();if(!b.byteLength||!size)throw new Error('A photo could not be fetched.');parts.push(b);at+=b.byteLength}
+  const b=new Blob(parts,{type});if(b.size!==size)throw new Error('A photo arrived incomplete.');await MINE.assets.put(id,b)}
+async function sendFile(id,done){const u=src(id),q=u?await fetch(u).catch(()=>null):null;if(!q?.ok)return false;const b=await q.blob(),n=Math.ceil(b.size/SLICE),type=/^(image\/[\w.+-]{1,20}|application\/pdf)$/.test(b.type)?b.type:'image/jpeg';for(let i=0;i<n;i++)if(!done.includes(i))await syAsk('PUT',`/files/${id}/${i}?size=${b.size}&type=${encodeURIComponent(type)}`,b.slice(i*SLICE,(i+1)*SLICE));return true}
+const syLanes=async(list,f)=>{const q=[...list];await Promise.all([1,2,3].map(async()=>{for(let x;x=q.shift();)await f(x)}))};
+// photos nothing uses any more, after an item was replaced or removed
+const tidyUp=async ids=>{if(!ids.length)return;const used=new Set();for(const[p,d]of await syHere())for(const f of filesOf(p,d))used.add(f);for(const f of ids)if(!used.has(f)&&!(E&&$('ed').open))await MINE.assets.delete(f).catch(()=>{})};
+async function syBring(){let got=0;for(;;){const a=await syAsk('GET','?n='+SY.n);syxSkew=Math.abs(a.now-Date.now())>5000?a.now-Date.now():0;
+    const list=a.items.map(x=>({...x,to:x.doc===null?undefined:JSON.parse(x.doc)})).filter(x=>syMine(x.path)).sort((x,y)=>(x.to?.pos??-1)-(y.to?.pos??-1)),total=list.filter(x=>x.path.startsWith('cards/')&&tag(asText(x.to))!==SY.r[x.path]?.h).length;
+    for(const x of list){const h=tag(asText(x.to)),before=SY.r[x.path];if(before&&before.h===h){before.s=h;continue}if(before&&before.h!==before.s&&before.t>x.t){before.s=h;continue}
+      if(x.path.startsWith('cards/')&&total)syxSay(`Getting card ${Math.min(got+1,total)} of ${total}`);await syLanes(filesOf(x.path,x.to),fetchFile);
+      await inLine(async()=>{const was=(await syHere()).get(x.path),r=SY.r[x.path]||(SY.r[x.path]={h:null,s:null,t:0});if(tag(asText(was))!==r.h&&!(was===undefined&&r.h===null)){r.s=h;r.h=tag(asText(was));r.t=syClock();return} // changed here in the meantime: that change is newer
+        const ok=(await db.many([{path:x.path,to:x.to,was:asText(was)}])).has(x.path);if(!ok&&asText(was)!==asText(x.to)){r.s=h;return}r.h=r.s=h;r.t=x.t;const now=new Set(filesOf(x.path,x.to));await tidyUp(filesOf(x.path,was).filter(f=>!now.has(f)))});
+      if(x.path.startsWith('cards/'))got++;await syNote()}
+    SY.n=a.n;await syNote();if(!a.more)return got}}
+async function sySend(){const now=await syHere(),list=Object.entries(SY.r).filter(([,r])=>r.h!==r.s).map(([path,r])=>({path,h:r.h,t:r.t,d:now.get(path)})).filter(x=>tag(asText(x.d))===x.h);if(!list.length)return 0;
+  const ids=[...new Set(list.flatMap(x=>filesOf(x.path,x.d)))],bad=new Set();let need={};for(let i=0;i<ids.length;i+=1000)Object.assign(need,(await syAsk('POST','/wants',JSON.stringify(ids.slice(i,i+1000)))).need);const todo=Object.keys(need);let n=0;
+  await syLanes(todo,async f=>{syxSay(`Sending photo ${Math.min(n+1,todo.length)} of ${todo.length}. Keep this app open.`);if(!await sendFile(f,need[f]))bad.add(f);n++});
+  const go=list.filter(x=>!filesOf(x.path,x.d).some(f=>bad.has(f)));let part=[],size=0,older=0;const flush=async()=>{if(!part.length)return;const p=part;part=[];size=0;const a=await syAsk('PUT','',JSON.stringify(p.map(x=>({path:x.path,t:x.t,doc:x.d===undefined?null:asText(x.d),files:filesOf(x.path,x.d)})))),old=new Set(a.older);older+=old.size;for(const x of p)if(!old.has(x.path)&&SY.r[x.path])SY.r[x.path].s=x.h;await syNote()};
+  for(const x of go){const l=asText(x.d).length;if(part.length>=200||size+l>1e6)await flush();part.push(x);size+=l}await flush();if(bad.size)throw new Error(`${list.length-go.length===1?'One card has':list.length-go.length+' cards have'} a photo that could not be read, so it was not synced. Edit the card and add the photo again.`);return older}
+async function syncNow(){if(!SY||!syxLead||!loaded||!MINE.assets)return;if(syxBusy){syxMore=true;return}syxBusy=true;syxMore=false;let again=0;paintSync();
+  try{await syLook();clearTimeout(syxT);for(let k=0;k<4;k++){await syBring();if(!await sySend())break}syxAt=Date.now();syxSay('');if(Object.values(SY.r).some(r=>r.h!==r.s))again=3000}
+  catch(e){if(!SY){}else if(e.status===404||e.status===403){SY=null;await db.notes(null);syxSay('');toast('Syncing was stopped on another device. Your cards are still here.')}
+    else if(e.status===410||e.status===422||e.status===409){again=3000}
+    else{const off=navigator.onLine===false||!e.status&&/offline|reached/i.test(e.message);syxSay(off?'Waiting for a connection. It carries on by itself.':e.message,!off);again=off?3e4:e.status===413||e.status===507?0:12e4}}
+  finally{syxBusy=false;paintSync();if(SY&&(syxMore||again))syncSoon(syxMore?800:again)}}
+
+/* turning it on, linking, stopping */
+const startNotes=async(id,key,first)=>{const r={};for(const[p,d]of await syHere())r[p]={h:tag(asText(d)),s:null,t:first?Date.now():p.startsWith('cards/')?+d.created||1:p.startsWith('friends/')?+d.added||1:1};SY={id,key,n:0,r};await db.notes(SY)};
+const syxTry=async(b,f)=>{b.disabled=true;try{await f()}catch(e){syxAsk==='code'?syxSay(e.message,true):syxSay(e.message,true)}b.disabled=false};
+const tidyCode=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');
+let syxPlain='';
+function paintSync(){const box=$('syn');if(!box||!$('ld').open)return;const K=$('bkt'),warn='Syncing is not a backup: a card you remove goes from every device. Save a backup now and then.';if(SY&&K.textContent!==warn&&/^(Your|Save your)/.test(K.textContent)){syxPlain=K.textContent;K.textContent=warn}else if(!SY&&K.textContent===warn)K.textContent=syxPlain;const P=(t,c='meta')=>el('p',{className:c,textContent:t}),B=(t,f,c='')=>{const b=el('button',{type:'button',textContent:t,className:c});b.onclick=()=>f(b);return b},row=(...k)=>el('div',{className:'row'},...k),n=cards.length;
+  if(!db?.many)return box.replaceChildren(P('Reload the app once to use syncing.'));if(syxOther)return box.replaceChildren(P('The binder is also open in another tab, which looks after syncing. Use that one, or close it.'));
+  const st=P(syxMsg||(SY?syxBusy?'Checking for changes':syxAt?`Up to date. Last synced ${ago(syxAt)}.`:'Starting':''),syxBad?'bad':'meta');st.setAttribute('role','status');
+  if(!SY){if(syxAsk==='code'){const I=el('input',{maxLength:12,autocomplete:'off',spellcheck:false,placeholder:'ABCD-EFGH'});I.setAttribute('aria-label','Code from your other device');I.setAttribute('autocapitalize','characters');const go=el('button',{className:'go',textContent:'Link'}),f=el('form',{},I,go);f.onsubmit=e=>{e.preventDefault();const c=tidyCode(I.value);if(c.length!==8)return syxSay('The code has 8 letters and numbers.',true);syxTry(go,async()=>{const a=await service('POST','/api/sync/join',JSON.stringify({code:c}));syxAsk='';await startNotes(a.id,a.key,false);syxSay('Linked. Getting your cards');await syncNow();if(SY&&!syxBad){$('ld').close();toast('This device is linked. Your binder is up to date.')}})};
+      const old=box.querySelector('form input');if(old)I.value=old.value;box.replaceChildren(P('On your other device, open Customize, go to Sync between devices and press Link another device. Type the code it shows here.'),...(n?[P(`The ${n===1?'card':n+' cards'} on this device will be added to the synced binder. The other device’s binder name, label and cover are used.`)]:[]),f,...(syxMsg?[st]:[]),row(B('Back',()=>{syxAsk='';syxSay('')})));if(old===document.activeElement||!old)I.focus({preventScroll:true});return}
+    return box.replaceChildren(P('Keep the same binder on your phone, tablet and computer. Changes on one show up on the others.'),P('Your cards and photos are kept on the link service. Nobody else sees them in the app, only the devices you link.'),...(syxMsg?[st]:[]),row(B('Turn on syncing',b=>syxTry(b,async()=>{syxSay('Turning on');const a=await service('POST','/api/sync');await startNotes(a.id,a.key,true);syxSay('');syncNow()}),'go'),B('I have a code',()=>{syxAsk='code';syxSay('')})))}
+  const k=[st,row(B('Sync now',()=>syncNow(),'go'),B('Link another device',b=>syxTry(b,async()=>{const a=await syAsk('POST','/pair');syxCode={code:a.code.toUpperCase().replace(/(.{4})/,'$1-'),until:Date.now()+a.minutes*6e4};setTimeout(paintSync,a.minutes*6e4+500);paintSync()})),B('Stop syncing',()=>{syxAsk=syxAsk==='stop'?'':'stop';paintSync()}))];if(syxBusy)k[1].firstChild.disabled=true;
+  if(syxCode?.until>Date.now())k.push(P('On the other device, open Customize, go to Sync between devices, press I have a code and type this. It works once, for 10 minutes.'),el('span',{className:'code',textContent:syxCode.code}));
+  if(syxAsk==='stop')k.push(P('Your cards stay on every device either way.'),row(B('Only on this device',async()=>{SY=null;syxAsk='';syxCode=null;clearTimeout(syxT);await db.notes(null);syxSay('');toast('This device no longer syncs.')}),B('On all devices',b=>syxTry(b,async()=>{await syAsk('DELETE','');SY=null;syxAsk='';syxCode=null;clearTimeout(syxT);await db.notes(null);syxSay('');toast('Syncing is off, and the synced copy is deleted.')})),B('Keep syncing',()=>{syxAsk='';paintSync()})));
+  box.replaceChildren(...k)}
+new MutationObserver(()=>{if($('ld').open){if(!SY&&syxAsk==='stop')syxAsk='';paintSync();if(SY&&!syxBusy)syncNow()}else{syxAsk='';if(!SY)syxMsg=''}}).observe($('ld'),{attributes:true,attributeFilter:['open']});
+async function startSync(){if(!db?.many)return;const lead=async()=>{syxLead=true;syxOther=false;SY=await db.notes()||null;if(SY&&!(okId(SY.id)&&SY.r))SY=null;db.watch(()=>syLook());const wait=()=>loaded&&MINE.assets?syncSoon(300):setTimeout(wait,300);wait();paintSync();await new Promise(()=>{})}; // one tab at a time does the syncing, for as long as it is open
+  if(!navigator.locks)return lead();navigator.locks.request('binder-sync',{ifAvailable:true},l=>{if(l)return lead();syxOther=true;paintSync();navigator.locks.request('binder-sync',lead)})}
+addEventListener('online',()=>syncSoon(500));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncSoon(300)});
+setInterval(()=>{if(document.visibilityState==='visible'&&navigator.onLine!==false&&!syxBusy)syncSoon(0);if(SY&&!syxBusy&&$('ld').open)paintSync()},45000);
+
 /* ---------- install and offline ---------- */
 if('serviceWorker'in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 let ask=null;const app=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone;
@@ -1234,7 +1304,7 @@ async function start(){const use=window.binderStore;
   use('assets').then(a=>{const show=()=>{if(a&&db){MINE.assets=a;if(VIEW)return;assets=a;edBtns();setTitle();render()}};ready.then(show)});
   db=await use('db');gotDb();
   if(!db){state='This browser is blocking storage, so cards cannot be kept. Try a normal window instead of a private one.';clearTimeout(slow);return hint()}
-  startShares();
+  startShares();startSync();
   db.doc('binder/main').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.exists)return;cfgOk=true;if(s.exists){const d=s.data();MINE.cfg={...d,title:typeof d.title==='string'&&d.title?d.title:'Box card binder'}}soon();if(VIEW)return;cfg=MINE.cfg;setTitle();if(!ghost&&!lab)render()},()=>{});
   db.collection('cards').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length&&!loaded)return;clearTimeout(slow);loaded=true;MINE.cards=s.docs.map(d=>({...d.data(),id:d.id})).filter(c=>c.front&&c.name);soon();if(VIEW)return;cards=MINE.cards;place();if(!ghost&&!lab)render()},()=>{clearTimeout(slow);state='The cards could not be loaded. Reopen the page to try again.';loaded||hint()})}
 let gotDb;const ready=new Promise(r=>gotDb=r);

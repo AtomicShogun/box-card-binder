@@ -90,8 +90,41 @@ function tidy(d) {
     label: l && typeof l === 'object' ? { a: str(l.a, 40), b: str(l.b, 60), pen: pick(l.pen, pens), ink: (Array.isArray(l.ink) ? l.ink : []).filter(k => typeof k?.d === 'string' && /^M[\d. L-]+$/.test(k.d)).map(k => ({ d: k.d, c: pick(k.c, pens) })) } : null, cards };
   return { binder, files };
 }
+/* ---------- syncing one binder between someone's own devices ---------- */
+// Lives in the same kind of store as a shared binder, under the name 's:' + id, so it can never be reached as one. Every item (a card, the settings, a friend) carries the time it was changed; the newest change wins.
+const SLICE = 15e5, SYNC_ROOM = 400 * MB, SYNC_FILE = 34 * MB, SYNC_DAILY = 900 * MB, ITEM = 4e5, ITEMS = 4000, WHERE = /^((cards|friends)\/[\w-]{1,64}|(binder|share)\/main)$/, TYPE = /^(image\/[\w.+-]{1,20}|application\/pdf)$/;
+class SyncStore extends DurableObject {
+  tables() { this.sql.exec('CREATE TABLE IF NOT EXISTS items(path TEXT PRIMARY KEY, t INTEGER, n INTEGER, doc TEXT, files TEXT)'); this.sql.exec('CREATE TABLE IF NOT EXISTS pics(name TEXT PRIMARY KEY, type TEXT, size INTEGER, at INTEGER, whole INTEGER)'); this.sql.exec('CREATE TABLE IF NOT EXISTS slices(name TEXT, i INTEGER, data BLOB, PRIMARY KEY(name, i))'); }
+  room() { return this.sql.exec('SELECT coalesce(sum(size),0) AS n FROM pics').one().n; }
+  // what changed after n, about 2 MB at a time
+  syncRead(key, n) {
+    const no = this.refuse(key); if (no) return no; this.tables(); const items = []; let size = 0, upto = this.get('n') || 0, more = false;
+    for (const r of this.sql.exec('SELECT * FROM items WHERE n>? ORDER BY n', n)) { if (size > 2e6) { more = true; break; } items.push({ path: r.path, t: r.t, doc: r.doc, files: JSON.parse(r.files) }); size += (r.doc?.length || 0) + 200; upto = r.n; }
+    return { ok: true, n: upto, more, now: Date.now(), items };
+  }
+  // which of these pictures are still needed, and which slices of them are already here
+  syncWants(key, names) { const no = this.refuse(key); if (no) return no; this.tables(); const need = {}; for (const f of names) { const p = this.sql.exec('SELECT whole FROM pics WHERE name=?', f).toArray()[0]; if (!p?.whole) need[f] = p ? this.sql.exec('SELECT i FROM slices WHERE name=?', f).toArray().map(r => r.i) : []; } return { ok: true, need }; }
+  async syncSlice(key, name, i, size, type, data) {
+    const no = this.refuse(key); if (no) return no; this.tables(); const count = Math.ceil(size / SLICE); if (!(size > 0 && size <= SYNC_FILE) || i >= count || data.byteLength !== Math.min(SLICE, size - i * SLICE)) return { no: 400, why: 'That is not part of a picture.' };
+    const p = this.sql.exec('SELECT size, whole FROM pics WHERE name=?', name).toArray()[0]; if (p?.whole) return { ok: true }; if (p && p.size !== size) return { no: 409, why: 'That picture does not match.' };
+    const day = new Date().toISOString().slice(0, 10), t = this.get('day'), sent = (t?.day === day ? t.sent : 0) + data.byteLength; if (sent > SYNC_DAILY) return { no: 429, why: 'That is a lot of photos for one day. The rest will follow tomorrow.' };
+    if (!p) { const all = this.room() + size; if (all > SYNC_ROOM) return { no: 413, why: `Syncing has room for ${SYNC_ROOM / MB} MB, and this binder is larger. Everything is still safe on this device.` }; if (!await this.env.REGISTRY.getByName('all').grow(this.get('id'), all)) return { no: 507, why: FULL }; this.sql.exec('INSERT OR IGNORE INTO pics VALUES(?,?,?,?,0)', name, type, size, Date.now()); }
+    this.sql.exec('INSERT OR REPLACE INTO slices VALUES(?,?,?)', name, i, data); this.ctx.storage.kv.put('day', { day, sent });
+    if (this.sql.exec('SELECT count(*) AS n FROM slices WHERE name=?', name).one().n === count) this.sql.exec('UPDATE pics SET whole=1, at=? WHERE name=?', Date.now(), name); return { ok: true };
+  }
+  syncPiece(key, name, i) { const no = this.refuse(key); if (no) return no; this.tables(); const p = this.sql.exec('SELECT type, size FROM pics WHERE name=? AND whole=1', name).toArray()[0], d = p && this.sql.exec('SELECT data FROM slices WHERE name=? AND i=?', name, i).toArray()[0]; return d ? { ok: true, type: p.type, size: p.size, data: d.data } : { no: 404, why: 'That picture is not here any more.' }; }
+  async syncWrite(key, items) {
+    const no = this.refuse(key); if (no) return no; this.tables(); const now = Date.now(), missing = new Set(); for (const x of items) for (const f of x.files) if (!this.sql.exec('SELECT 1 FROM pics WHERE name=? AND whole=1', f).toArray().length) missing.add(f); if (missing.size) return { no: 422, why: 'Some photos are missing.', missing: [...missing] };
+    if (this.sql.exec('SELECT count(*) AS n FROM items').one().n + items.length > ITEMS * 2) return { no: 413, why: 'This binder has too many cards to sync.' };
+    let n = this.get('n') || 0; const older = [];
+    this.ctx.storage.transactionSync(() => { for (const x of items) { const t = Math.min(x.t, now + 6e4), old = this.sql.exec('SELECT t, doc FROM items WHERE path=?', x.path).toArray()[0]; if (old && old.t >= t && old.doc !== x.doc) { older.push(x.path); continue; } if (old && old.doc === x.doc) continue; this.sql.exec('INSERT OR REPLACE INTO items VALUES(?,?,?,?,?)', x.path, t, ++n, x.doc, JSON.stringify(x.files)); } this.ctx.storage.kv.put('n', n); });
+    // pictures that no item uses any more go after two days, so a device that is still fetching is not cut off
+    const used = new Set(); let cards = 0; for (const r of this.sql.exec('SELECT path, doc IS NULL AS gone, files FROM items')) if (!r.gone) { for (const f of JSON.parse(r.files)) used.add(f); if (r.path.startsWith('cards/')) cards++; } for (const p of this.sql.exec('SELECT name FROM pics WHERE at<?', now - 2 * 864e5).toArray()) if (!used.has(p.name)) { this.sql.exec('DELETE FROM slices WHERE name=?', p.name); this.sql.exec('DELETE FROM pics WHERE name=?', p.name); }
+    await this.env.REGISTRY.getByName('all').note(this.get('id'), { size: this.room(), at: now, title: '', name: '', cards }); return { ok: true, n, older };
+  }
+}
 // one per shared binder. Answers are { ok } or { no: status, why }, since errors lose their details between objects.
-export class SharedBinder extends DurableObject {
+export class SharedBinder extends SyncStore {
   constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; }
   get(k) { return this.ctx.storage.kv.get(k); }
   used() { return this.sql.exec('SELECT coalesce(sum(size),0) AS n FROM files').one().n; }
@@ -136,6 +169,31 @@ export class SharedBinder extends DurableObject {
   async wipe() { const id = this.get('id'); await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); if (id) await this.env.REGISTRY.getByName('all').forget(id); }
   async stop(key) { const no = this.refuse(key); if (no) return no; await this.wipe(); return { ok: true }; }
 }
+async function sync(request, env, url, p, get) { // everything under /api/sync
+  let m; const all = () => env.REGISTRY.getByName('all'), ip = request.headers.get('cf-connecting-ip') || 'unknown', burst = async () => { if (env.BURST && !(await env.BURST.limit({ key: 'sync' + ip })).success) throw new Refuse(429, 'That was a lot at once. Wait a minute and try again.'); };
+  const read = async max => { if (+(request.headers.get('content-length') || 0) > max) throw new Refuse(413, 'That is too large to sync.'); const b = await request.arrayBuffer(); if (b.byteLength > max) throw new Refuse(413, 'That is too large to sync.'); return b; }, parse = async max => { try { return JSON.parse(new TextDecoder().decode(await read(max))); } catch (e) { throw e instanceof Refuse ? e : new Refuse(400, 'That was not understood.'); } };
+  if (request.method === 'POST' && p === '/api/sync') {
+    await burst(); const id = random(10), secret = random(32), who = (await hash(new Date().toISOString().slice(0, 10) + ip + (env.ADMIN_PASSWORD || ''))).slice(0, 16), why = await all().start('s:' + id, who); if (why) throw new Refuse(429, why);
+    if (!await env.BINDERS.getByName('s:' + id).create('s:' + id, await hash(secret))) throw new Refuse(500, 'That did not work. Try again.'); return json({ id, key: secret }, 201);
+  }
+  if (request.method === 'POST' && p === '/api/sync/join') { await burst(); const d = await parse(200), c = typeof d?.code === 'string' ? d.code.toLowerCase().replace(/[^a-z0-9]/g, '') : '', a = c.length === 8 && await all().unpair(await hash('pair' + c)); if (!a) throw new Refuse(404, 'That code does not work. Codes last 10 minutes and can be used once. Get a new one on your other device.'); if (a.no) throw new Refuse(a.no, a.why); return json({ id: a.id, key: a.key }); }
+  if (!(m = /^\/api\/sync\/([a-z0-9]{10})(?:\/(\w+)(?:\/([\w-]+)\/(\d{1,3}))?)?$/.exec(p))) throw new Refuse(404, 'gone');
+  if (env.SYNC && !(await env.SYNC.limit({ key: ip })).success) throw new Refuse(429, 'Slow down a little.'); const b = env.BINDERS.getByName('s:' + m[1]), secret = bearer(request), k = await hash(secret), what = m[2] || '';
+  if (get && !what) { const a = told(await b.syncRead(k, Math.max(0, +(url.searchParams.get('n') || 0) || 0))); return json({ n: a.n, more: a.more, now: a.now, items: a.items }); }
+  if (request.method === 'DELETE' && !what) { told(await b.stop(k)); return json({ ok: true }); }
+  if (request.method === 'POST' && what === 'wants') { const d = await parse(2e5); if (!Array.isArray(d) || d.length > 2000 || !d.every(f => FILE.test(f))) throw new Refuse(400, 'That was not understood.'); return json({ need: told(await b.syncWants(k, d)).need }); }
+  if (request.method === 'POST' && what === 'pair') { const have = b.have(k); told(await have); const code = random(8); await all().pair(await hash('pair' + code), m[1], secret); return json({ code, minutes: 10 }); }
+  if (request.method === 'PUT' && !what) {
+    const d = await parse(4 * MB); if (!Array.isArray(d) || !d.length || d.length > 500) throw new Refuse(400, 'That was not understood.');
+    const items = d.map(x => { const ok = x && WHERE.test(x.path) && Number.isFinite(x.t) && x.t >= 0 && (x.doc === null || typeof x.doc === 'string' && x.doc.length <= ITEM) && Array.isArray(x.files) && x.files.length <= 200 && x.files.every(f => FILE.test(f)); if (!ok) throw new Refuse(400, 'That was not understood.'); if (x.doc !== null) try { const o = JSON.parse(x.doc); if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0; } catch { throw new Refuse(400, 'That was not understood.'); } return { path: x.path, t: Math.floor(x.t), doc: x.doc, files: x.doc === null ? [] : [...new Set(x.files)] }; });
+    const a = told(await b.syncWrite(k, items)); return json({ n: a.n, older: a.older });
+  }
+  if (what === 'files' && m[3] && FILE.test(m[3])) {
+    if (request.method === 'PUT') { const type = url.searchParams.get('type') || '', size = +(url.searchParams.get('size') || 0); if (!TYPE.test(type) || !Number.isInteger(size)) throw new Refuse(415, 'Only pictures and PDFs can be synced.'); told(await b.syncSlice(k, m[3], +m[4], size, type, await read(SLICE))); return json({ ok: true }); }
+    if (get) { const a = told(await b.syncPiece(k, m[3], +m[4])); return new Response(a.data, { headers: { 'content-type': 'application/octet-stream', 'x-type': a.type, 'x-size': String(a.size), 'cache-control': 'no-store', 'access-control-expose-headers': 'x-type, x-size', ...guard } }); }
+  }
+  throw new Refuse(404, 'gone');
+}
 // a single list of what is shared, to stay inside the free storage and for the admin page
 export class Registry extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS binders(id TEXT PRIMARY KEY, size INTEGER, at INTEGER, title TEXT, name TEXT, cards INTEGER)'); }
@@ -148,6 +206,12 @@ export class Registry extends DurableObject {
   grow(id, size) { if (this.total(id) + size > EVERYTHING) return false; this.sql.exec('UPDATE binders SET size=? WHERE id=?', size, id); return true; }
   note(id, b) { this.sql.exec('INSERT OR REPLACE INTO binders VALUES(?,?,?,?,?,?)', id, b.size, b.at, b.title, b.name, b.cards); }
   forget(id) { this.sql.exec('DELETE FROM binders WHERE id=?', id); }
+  // codes for linking a device: kept scrambled, for ten minutes, for one use
+  pair(code, id, key) { this.sql.exec('CREATE TABLE IF NOT EXISTS pairs(code TEXT PRIMARY KEY, id TEXT, key TEXT, until INTEGER)'); this.sql.exec('DELETE FROM pairs WHERE until<? OR id=?', Date.now(), id); this.sql.exec('INSERT OR REPLACE INTO pairs VALUES(?,?,?,?)', code, id, key, Date.now() + 6e5); }
+  unpair(code) {
+    this.sql.exec('CREATE TABLE IF NOT EXISTS pairs(code TEXT PRIMARY KEY, id TEXT, key TEXT, until INTEGER)'); const hour = Math.floor(Date.now() / 36e5), w = this.ctx.storage.kv.get('wrong'), wrong = w?.hour === hour ? w.n : 0; if (wrong > 300) return { no: 429, why: 'Too many wrong codes were tried. Try again in an hour.' };
+    const r = this.sql.exec('SELECT id, key FROM pairs WHERE code=? AND until>?', code, Date.now()).toArray()[0]; if (!r) { this.ctx.storage.kv.put('wrong', { hour, n: wrong + 1 }); return null; } this.sql.exec('DELETE FROM pairs WHERE code=?', code); return { id: r.id, key: r.key };
+  }
   // the review list: kept for a week, then read again one page per alarm, a second and a half apart. The old list stays in use until a complete new one is there.
   async kits() {
     const kv = this.ctx.storage.kv, at = kv.get('kitsAt') || 0, now = Date.now(); if (now - at > WEEK && now - (kv.get('kitsTry') || 0) > (at ? 6 : 1) * 36e5) {
@@ -283,7 +347,7 @@ const ADMIN = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title
 const ADMINJS = `const $=i=>document.getElementById(i);let key='',next='';
 async function call(p,method){const r=await fetch(p,{method,headers:{authorization:'Bearer '+key}});const j=await r.json();if(!r.ok)throw new Error(j.error);return j}
 async function load(){try{const j=await call('/api/admin/cards?cursor='+encodeURIComponent(next));next=j.cursor||'';$('m').hidden=!next;for(const c of j.cards){const li=document.createElement('li'),im=new Image(),d=document.createElement('div'),a=document.createElement('a'),s=document.createElement('small'),b=document.createElement('button');im.src='/c/'+c.id+'/preview';im.alt='';im.loading='lazy';a.href='/c/'+c.id+'/';a.target='_blank';a.textContent=c.name;s.textContent=new Date(c.at).toLocaleString()+', '+(c.size/1048576).toFixed(1)+' MB';d.append(a,document.createElement('br'),s);b.textContent='Remove';b.className='q';let sure=false;b.onclick=async()=>{if(!sure){sure=true;b.textContent='Remove for good?';b.className='';setTimeout(()=>{sure=false;b.textContent='Remove';b.className='q'},4000);return}try{await call('/api/admin/cards/'+c.id,'DELETE');li.remove()}catch(e){$('s').textContent=e.message}};li.append(im,d,b);$('l').append(li)}$('s').textContent=$('l').children.length?'':'Nothing is shared right now.'}catch(e){$('s').textContent=e.message}}
-async function loadB(){try{const j=await call('/api/admin/binders');$('bh').hidden=false;$('bh').textContent='Shared binders ('+(j.total/1048576).toFixed(0)+' MB of 4400 MB)';$('b').replaceChildren(...j.binders.map(c=>{const li=document.createElement('li'),d=document.createElement('div'),a=document.createElement('a'),s=document.createElement('small'),b=document.createElement('button');a.href='/b/'+c.id;a.target='_blank';a.textContent=(c.title||'Not finished yet')+(c.name?' ('+c.name+')':'');s.textContent=c.cards+' cards, '+(c.size/1048576).toFixed(1)+' MB, '+new Date(c.at).toLocaleString();d.append(a,document.createElement('br'),s);b.textContent='Remove';b.className='q';let sure=false;b.onclick=async()=>{if(!sure){sure=true;b.textContent='Remove for good?';b.className='';setTimeout(()=>{sure=false;b.textContent='Remove';b.className='q'},4000);return}try{await call('/api/admin/binders/'+c.id,'DELETE');li.remove()}catch(e){$('s').textContent=e.message}};li.append(d,b);return li}))}catch(e){$('s').textContent=e.message}}
+async function loadB(){try{const j=await call('/api/admin/binders');$('bh').hidden=false;$('bh').textContent='Shared and synced binders ('+(j.total/1048576).toFixed(0)+' MB of 4400 MB)';$('b').replaceChildren(...j.binders.map(c=>{const li=document.createElement('li'),d=document.createElement('div'),a=document.createElement('a'),s=document.createElement('small'),b=document.createElement('button');const priv=c.id.startsWith('s:');if(!priv){a.href='/b/'+c.id;a.target='_blank'}a.textContent=priv?'Private synced binder':(c.title||'Not finished yet')+(c.name?' ('+c.name+')':'');s.textContent=c.cards+' cards, '+(c.size/1048576).toFixed(1)+' MB, '+new Date(c.at).toLocaleString();d.append(a,document.createElement('br'),s);b.textContent='Remove';b.className='q';let sure=false;b.onclick=async()=>{if(!sure){sure=true;b.textContent='Remove for good?';b.className='';setTimeout(()=>{sure=false;b.textContent='Remove';b.className='q'},4000);return}try{await call('/api/admin/binders/'+c.id,'DELETE');li.remove()}catch(e){$('s').textContent=e.message}};li.append(d,b);return li}))}catch(e){$('s').textContent=e.message}}
 const SERIES=${JSON.stringify(SERIES.map(s => [s[0], s[1], s[3]]))};
 function loadG(){if(!$('b').children.length&&!$('l').children.length&&$('bh').hidden)return;$('gh').hidden=false;let ok=0,no=0;const say=()=>$('gh').textContent='Series logos ('+ok+' found, '+no+' shown as text)';$('g').replaceChildren(...SERIES.map(s=>{const li=document.createElement('li'),t=document.createElement('small');t.textContent=s[1];li.append(t);const miss=()=>{no++;say();t.textContent=s[1]+': no logo'};if(s[2]==='-'){miss();return li}const i=new Image();i.alt='';i.onload=()=>{ok++;say()};i.onerror=()=>{i.remove();miss()};i.src='/logo/'+s[0]+'?v=2';li.prepend(i);return li}));say()}
 $('f').onsubmit=e=>{e.preventDefault();key=$('p').value;next='';$('l').replaceChildren();load().then(loadB).then(loadG)};$('m').onclick=load;`;
@@ -298,7 +362,8 @@ async function route(request, env) {
   if (get && p === '/api/admin/cards') { await admin(request, env); const l = await env.CARDS.list({ prefix: 'm:', limit: 100, cursor: url.searchParams.get('cursor') || undefined }); return json({ cards: l.keys.map(k => ({ id: k.name.slice(2), ...k.metadata })), cursor: l.list_complete ? '' : l.cursor }); }
   if (request.method === 'DELETE' && (m = /^\/api\/admin\/cards\/([a-z0-9]+)$/.exec(p)) && ID.test(m[1])) { await admin(request, env); await drop(env, m[1]); return json({ ok: true }); }
   if (get && p === '/api/admin/binders') { await admin(request, env); return json(await env.REGISTRY.getByName('all').all()); }
-  if (request.method === 'DELETE' && (m = /^\/api\/admin\/binders\/([a-z0-9]+)$/.exec(p)) && ID.test(m[1])) { await admin(request, env); await env.BINDERS.getByName(m[1]).wipe(); await env.REGISTRY.getByName('all').forget(m[1]); return json({ ok: true }); }
+  if (request.method === 'DELETE' && (m = /^\/api\/admin\/binders\/((?:s:)?[a-z0-9]{10})$/.exec(decodeURIComponent(p)))) { await admin(request, env); await env.BINDERS.getByName(m[1]).wipe(); await env.REGISTRY.getByName('all').forget(m[1]); return json({ ok: true }); }
+  if (p === '/api/sync' || p.startsWith('/api/sync/')) return sync(request, env, url, p, get);
   if (p.startsWith('/api/binders') || p.startsWith('/b/')) return binders(request, env, url, p, get);
   if (request.method === 'POST' && p === '/api/cards') {
     const count = await allowance(request, env), { body, details } = await unpack(request), id = random(10), key = random(32);
@@ -323,7 +388,7 @@ export default {
   // a timer, four times a day: starts reading the review list again once it is a week old
   async scheduled(event, env) { await env.REGISTRY.getByName('all').kits(); },
   async fetch(request, env) {
-    const url = new URL(request.url), api = /^\/api\/(cards|binders)/.test(url.pathname), from = new URL(env.APP_URL).origin, cors = api && request.headers.get('origin') === from ? { 'access-control-allow-origin': from, vary: 'origin' } : {};
+    const url = new URL(request.url), api = /^\/api\/(cards|binders|sync)/.test(url.pathname), from = new URL(env.APP_URL).origin, cors = api && request.headers.get('origin') === from ? { 'access-control-allow-origin': from, vary: 'origin' } : {};
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'GET, POST, PUT, DELETE', 'access-control-allow-headers': 'authorization, content-type', 'access-control-max-age': '86400' } });
     let r;
     try { r = await route(request, env); }

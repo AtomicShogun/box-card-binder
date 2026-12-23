@@ -43,7 +43,13 @@ let asked = false;
 const keep = () => { if (!asked) { asked = true; navigator.storage?.persist?.().catch(() => {}); } };
 const snap = (path, v) => ({ id: path.split('/').pop(), exists: v !== undefined, metadata: { fromCache: false }, data: () => v });
 
+const own = p => p !== 'sync/main'; // the sync notes are kept apart: changing them is not a change to the binder
 const db = {
+  // for syncing: everything at once, and several changes in one go. A change is left out if the item is no longer what the caller last saw.
+  all: async () => { const d = await open, s = d.transaction('docs').objectStore('docs'), [k, v] = await Promise.all([s.getAllKeys(), s.getAll()].map(r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }))); return new Map(k.map((x, i) => [x, v[i]]).filter(([x]) => own(x))); },
+  many: async list => { const done = []; keep(); await run('docs', 'readwrite', s => { for (const { path, to, was } of list) { const r = s.get(path); r.onsuccess = () => { if ((r.result === undefined ? '' : JSON.stringify(r.result)) !== was) return; if (to === undefined) s.delete(path); else s.put(to, path); done.push(path); }; } }); if (done.length) changed(); return new Set(done); },
+  notes: async v => v === undefined ? run('docs', 'readonly', s => s.get('sync/main')) : run('docs', 'readwrite', s => v ? s.put(v, 'sync/main') : s.delete('sync/main')),
+  watch: w => { watchers.add(w); return () => watchers.delete(w); },
   doc: path => ({
     set: async v => { keep(); await run('docs', 'readwrite', s => s.put(v, path)); changed(); },
     update: async v => { const old = await run('docs', 'readonly', s => s.get(path)); if (!old) return; await run('docs', 'readwrite', s => s.put({ ...old, ...v }, path)); changed(); },
@@ -76,6 +82,9 @@ const assets = {
     await run('files', 'readwrite', s => s.put({ type: blob.type, data }, id));
     link(id, blob); return { id };
   },
+  // a photo from another device keeps its name
+  put: async (id, blob) => { keep(); const data = await blob.arrayBuffer(); await run('files', 'readwrite', s => s.put({ type: blob.type, data }, id)); link(id, blob); },
+  has: id => links.has(id),
   delete: async id => { await run('files', 'readwrite', s => s.delete(id)); const u = links.get(id); links.delete(id); if (u) setTimeout(() => URL.revokeObjectURL(u), 5000); },
 };
 const downloads = {
