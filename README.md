@@ -6,8 +6,9 @@ A 3D binder for trading cards cut from model kit boxes. It is a plain website: n
 
 ## Install it like an app
 
-- **iPhone or iPad:** open the address in Safari, then Share, then **Add to Home Screen**. Do this before adding cards, because the home screen app keeps its own cards, separate from Safari's.
-- **Android, Windows, Mac or Linux:** in Chrome or Edge, choose **Install app** in the binder or in the browser's menu.
+**Install link:** https://atomicshogun.github.io/box-card-binder/?install opens the binder with a message that fits the device: an Install button where the browser allows one, or a short picture guide. **Install app** under the bookshelf shows the same message, and **Customize** has a button that copies the link.
+
+On an iPhone, an iPad or a Mac's Dock, the installed app keeps its own cards, separate from Safari's, and starts out empty. If there are cards in Safari already, the message gives a code; in the new app, **Bring my cards from Safari** takes it. This uses the syncing described below.
 
 Once it has been opened, it also works offline.
 

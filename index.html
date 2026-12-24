@@ -158,7 +158,7 @@ header>*,footer>*{transition:opacity .25s}.flying header>*,.flying footer>*{opac
 </header>
 <main id="stage" aria-label="Binder"><div id="bind"></div></main>
 <footer>
-<button id="prev">Back</button><span id="where" aria-live="polite">Closed</span><button id="next">Open</button><button id="home" aria-label="Reset view" title="Reset view" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.500v5h5"/><path d="M4.600 9.500A8.200 8.200 0 1 1 4 14"/></svg><span>Reset view</span></button><button id="inst" hidden>Install app</button>
+<button id="prev">Back</button><span id="where" aria-live="polite">Closed</span><button id="next">Open</button><button id="home" aria-label="Reset view" title="Reset view" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4.500v5h5"/><path d="M4.600 9.500A8.200 8.200 0 1 1 4 14"/></svg><span>Reset view</span></button><button id="inst" hidden>Install app</button><button id="bring" hidden>Bring my cards from Safari</button>
 <button id="putb">Put the binder back on the shelf</button>
 <p id="hint">Loading your cards</p>
 </footer>
@@ -224,6 +224,8 @@ header>*,footer>*{transition:opacity .25s}.flying header>*,.flying footer>*{opac
 <div class="row"><button id="rvgo">Find reviews for my cards</button></div>
 <style>#syn{display:grid;gap:12px}#syn p{margin:0}#syn form{display:flex;gap:8px}#syn form input{flex:1;font:600 20px/1.3 "Public Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase}#syn .code{font:700 32px/1.2 "Public Sans",sans-serif;letter-spacing:.08em;user-select:all;-webkit-user-select:all}#syn .bad{color:#ffb4ae}</style>
 <h3>Sync between devices</h3><div id="syn"></div>
+<h3>Install link</h3><p class="meta" style="margin:0">Opens the binder with a message that helps someone add it to their home screen or desktop.</p>
+<div class="row"><button id="igl">Copy install link</button></div>
 <h3>Backup</h3><p id="bkt" class="meta" style="margin:0">Your cards are kept only on this device, in this browser. Save a backup now and then, or to move to another device.</p>
 <div class="row"><button id="bks">Save backup</button><label class="btn"><span>Restore a backup</span><input type="file" id="bkf" accept=".zip,application/zip"></label></div>
 <div class="row" id="bkq" hidden><span id="bkm"></span><button id="bky" class="go">Restore</button><button id="bkn">Cancel</button></div>
@@ -386,6 +388,18 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 <div data-s="on"><div class="row"><button id="fstop">Stop sharing</button></div></div>
 <p class="err" id="fserr" role="alert" hidden></p></section>
 </div></dialog>
+<style>
+body:not(.atshelf) :is(#bring,#inst){display:none}
+#ig{width:min(560px,100vw);outline:none}#igb{display:grid;gap:18px;padding:20px 20px 26px}#igb p{margin:0}#igb h3{font-size:19px}
+.igt{display:flex;gap:14px;align-items:center}.igt img{width:60px;height:60px;border-radius:14px;flex:none}
+.igs{list-style:none;margin:0;padding:0;display:grid;gap:14px;counter-reset:s}.igs li{counter-increment:s;display:grid;grid-template-columns:20px 136px 1fr;gap:12px;align-items:center}.igs li::before{content:counter(s);font-weight:700;color:#c9ced6;text-align:right}
+.igs svg{display:block;width:136px;height:48px;border-radius:10px;background:#f2f2f6}.igs small{display:block;color:#c9ced6;font-size:14px;line-height:1.4;margin-top:2px}
+.igm{display:grid;gap:12px;padding:16px;border-radius:12px;background:#121316;border:1px solid var(--rule)}.igm form{display:flex;gap:8px}.igm form input{flex:1;font:600 20px/1.3 "Public Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.igm .code{font:700 32px/1.2 "Public Sans",sans-serif;letter-spacing:.08em;user-select:all;-webkit-user-select:all}.igm .bad{color:#ffb4ae}
+#igb .big{min-height:52px;font-size:18px;width:100%}
+@media(max-width:380px){.igs li{grid-template-columns:14px 112px 1fr;gap:10px}.igs svg{width:112px;height:40px}}
+</style>
+<dialog id="ig" class="sheet" tabindex="-1" autofocus aria-labelledby="igh"><div class="bar"><h2 id="igh"></h2><button id="igx">Not now</button></div><div id="igb"></div></dialog>
 <style>
 #rvs{display:grid;gap:8px}#rvs:empty{display:none}.rvo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#121316;border-radius:10px;padding:8px 8px 8px 14px}.rvo>span{flex:1 1 170px;overflow-wrap:anywhere;font-weight:600;line-height:1.3}.rvo small{display:block;font-weight:400;font-size:14px;color:#c9ced6}.rvo .btn,.rvo button{padding:0 14px}.rvb{display:flex;gap:8px}
 #rv .in{padding:16px 20px 24px;display:grid;gap:14px}#rv p{margin:0}#rvl{list-style:none;margin:0;padding:0;display:grid;gap:18px}#rvl li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px 14px;align-items:start}#rvl li>img{width:52px;height:73px;object-fit:cover;border-radius:4px}#rvl .rvw{display:grid;gap:8px}#rvl b{line-height:1.3;overflow-wrap:anywhere}#rvl b small{display:block;font-weight:400;font-size:14px;color:#c9ced6}#rvl .more{justify-self:start}
@@ -1397,7 +1411,7 @@ const syLook=()=>inLine(async()=>{if(!SY||!syxLead||!loaded)return;const now=awa
   else for(const p of gone){SY.r[p].h=null;SY.r[p].t=syClock();n++}
   if(n){await syNote();if(Object.values(SY.r).some(r=>r.h!==r.s)||!SY.n)syncSoon(2500)}});
 const syncSoon=(ms=2500)=>{if(!SY||!syxLead)return;clearTimeout(syxT);syxT=setTimeout(()=>syncNow(),ms)};
-const syxSay=(t,bad)=>{syxMsg=t||'';syxBad=!!bad;paintSync()};
+const syxSay=(t,bad)=>{syxMsg=t||'';syxBad=!!bad;paintSync();igStat()};
 const syAsk=async(method,path,body,wait=0)=>{try{return await service(method,'/api/sync/'+SY.id+path,body,SY.key)}catch(e){if(e.status!==429||wait>4||/tomorrow/.test(e.message)||!SY)throw e;await new Promise(r=>setTimeout(r,13000));return syAsk(method,path,body,wait+1)}};
 async function fetchFile(id){if(MINE.assets.has(id))return;let size=1,type='',at=0;const parts=[];while(at<size){let r;for(let t=0;;t++){if(!SY)throw new Error('stopped');try{r=await fetch(`${LINKS}/api/sync/${SY.id}/files/${id}/${parts.length}`,{headers:{authorization:'Bearer '+SY.key}})}catch{const e=new Error('offline');throw e}if(r.status!==429||t>4)break;await new Promise(y=>setTimeout(y,13000))}
     if(!r.ok){const e=new Error('A photo could not be fetched.');e.status=r.status===404?410:r.status;throw e}size=+r.headers.get('x-size');type=r.headers.get('x-type');const b=await r.arrayBuffer();if(!b.byteLength||!size)throw new Error('A photo could not be fetched.');parts.push(b);at+=b.byteLength}
@@ -1429,15 +1443,17 @@ async function syncNow(){if(!SY||!syxLead||!loaded||!MINE.assets)return;if(syxBu
 /* turning it on, linking, stopping */
 const startNotes=async(id,key,first)=>{const r={};for(const[p,d]of await syHere())r[p]={h:tag(asText(d)),s:null,t:first?Date.now():p.startsWith('cards/')?+d.created||1:p.startsWith('friends/')?+d.added||1:1};SY={id,key,n:0,r};await db.notes(SY)};
 const syxTry=async(b,f)=>{b.disabled=true;try{await f()}catch(e){syxAsk==='code'?syxSay(e.message,true):syxSay(e.message,true)}b.disabled=false};
+const syJoin=async c=>{const a=await service('POST','/api/sync/join',JSON.stringify({code:c}));syxAsk='';await startNotes(a.id,a.key,false);syxSay('Linked. Getting your cards');await syncNow();return!!SY&&!syxBad};
+const syPair=async()=>{const a=await syAsk('POST','/pair');syxCode={code:a.code.toUpperCase().replace(/(.{4})/,'$1-'),until:Date.now()+a.minutes*6e4};setTimeout(paintSync,a.minutes*6e4+500);paintSync()};
 const tidyCode=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');
 let syxPlain='';
 function paintSync(){const box=$('syn');if(!box||!$('ld').open)return;const K=$('bkt'),warn='Syncing is not a backup: a card you remove goes from every device. Save a backup now and then.';if(SY&&K.textContent!==warn&&/^(Your|Save your)/.test(K.textContent)){syxPlain=K.textContent;K.textContent=warn}else if(!SY&&K.textContent===warn)K.textContent=syxPlain;const P=(t,c='meta')=>el('p',{className:c,textContent:t}),B=(t,f,c='')=>{const b=el('button',{type:'button',textContent:t,className:c});b.onclick=()=>f(b);return b},row=(...k)=>el('div',{className:'row'},...k),n=cards.length;
   if(!db?.many)return box.replaceChildren(P('Reload the app once to use syncing.'));if(syxOther)return box.replaceChildren(P('The binder is also open in another tab, which looks after syncing. Use that one, or close it.'));
   const st=P(syxMsg||(SY?syxBusy?'Checking for changes':syxAt?`Up to date. Last synced ${ago(syxAt)}.`:'Starting':''),syxBad?'bad':'meta');st.setAttribute('role','status');
-  if(!SY){if(syxAsk==='code'){const I=el('input',{maxLength:12,autocomplete:'off',spellcheck:false,placeholder:'ABCD-EFGH'});I.setAttribute('aria-label','Code from your other device');I.setAttribute('autocapitalize','characters');const go=el('button',{className:'go',textContent:'Link'}),f=el('form',{},I,go);f.onsubmit=e=>{e.preventDefault();const c=tidyCode(I.value);if(c.length!==8)return syxSay('The code has 8 letters and numbers.',true);syxTry(go,async()=>{const a=await service('POST','/api/sync/join',JSON.stringify({code:c}));syxAsk='';await startNotes(a.id,a.key,false);syxSay('Linked. Getting your cards');await syncNow();if(SY&&!syxBad){$('ld').close();toast('This device is linked. Your binder is up to date.')}})};
+  if(!SY){if(syxAsk==='code'){const I=el('input',{maxLength:12,autocomplete:'off',spellcheck:false,placeholder:'ABCD-EFGH'});I.setAttribute('aria-label','Code from your other device');I.setAttribute('autocapitalize','characters');const go=el('button',{className:'go',textContent:'Link'}),f=el('form',{},I,go);f.onsubmit=e=>{e.preventDefault();const c=tidyCode(I.value);if(c.length!==8)return syxSay('The code has 8 letters and numbers.',true);syxTry(go,async()=>{if(await syJoin(c)){$('ld').close();toast('This device is linked. Your binder is up to date.')}})};
       const old=box.querySelector('form input');if(old)I.value=old.value;box.replaceChildren(P('On your other device, open Customize, go to Sync between devices and press Link another device. Type the code it shows here.'),...(n?[P(`The ${n===1?'card':n+' cards'} on this device will be added to the synced binder. The other device’s binder name, label and cover are used.`)]:[]),f,...(syxMsg?[st]:[]),row(B('Back',()=>{syxAsk='';syxSay('')})));if(old===document.activeElement||!old)I.focus({preventScroll:true});return}
     return box.replaceChildren(P('Keep the same binder on your phone, tablet and computer. Changes on one show up on the others.'),P('Your cards and photos are kept on the link service. Nobody else sees them in the app, only the devices you link.'),...(syxMsg?[st]:[]),row(B('Turn on syncing',b=>syxTry(b,async()=>{syxSay('Turning on');const a=await service('POST','/api/sync');await startNotes(a.id,a.key,true);syxSay('');syncNow()}),'go'),B('I have a code',()=>{syxAsk='code';syxSay('')})))}
-  const k=[st,row(B('Sync now',()=>syncNow(),'go'),B('Link another device',b=>syxTry(b,async()=>{const a=await syAsk('POST','/pair');syxCode={code:a.code.toUpperCase().replace(/(.{4})/,'$1-'),until:Date.now()+a.minutes*6e4};setTimeout(paintSync,a.minutes*6e4+500);paintSync()})),B('Stop syncing',()=>{syxAsk=syxAsk==='stop'?'':'stop';paintSync()}))];if(syxBusy)k[1].firstChild.disabled=true;
+  const k=[st,row(B('Sync now',()=>syncNow(),'go'),B('Link another device',b=>syxTry(b,syPair)),B('Stop syncing',()=>{syxAsk=syxAsk==='stop'?'':'stop';paintSync()}))];if(syxBusy)k[1].firstChild.disabled=true;
   if(syxCode?.until>Date.now())k.push(P('On the other device, open Customize, go to Sync between devices, press I have a code and type this. It works once, for 10 minutes.'),el('span',{className:'code',textContent:syxCode.code}));
   if(syxAsk==='stop')k.push(P('Your cards stay on every device either way.'),row(B('Only on this device',async()=>{SY=null;syxAsk='';syxCode=null;clearTimeout(syxT);await db.notes(null);syxSay('');toast('This device no longer syncs.')}),B('On all devices',b=>syxTry(b,async()=>{await syAsk('DELETE','');SY=null;syxAsk='';syxCode=null;clearTimeout(syxT);await db.notes(null);syxSay('');toast('Syncing is off, and the synced copy is deleted.')})),B('Keep syncing',()=>{syxAsk='';paintSync()})));
   box.replaceChildren(...k)}
@@ -1449,10 +1465,77 @@ setInterval(()=>{if(document.visibilityState==='visible'&&navigator.onLine!==fal
 
 /* ---------- install and offline ---------- */
 if('serviceWorker'in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-let ask=null;const app=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone;
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('inst').hidden=false});addEventListener('appinstalled',()=>$('inst').hidden=true);
-const apple=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);if(apple&&!app())$('inst').hidden=false;
-$('inst').onclick=async()=>{if(ask){const a=ask;ask=null;$('inst').hidden=true;a.prompt()}else toast('Open the Share menu in Safari, then choose Add to Home Screen. Add it before you fill the binder, since the home screen app keeps its own cards.')};
+// No page may install itself, so this asks. The address with ?install opens the message by itself, and the Install app button opens the same one.
+// Chrome holds its own prompt back until someone has tapped once and stayed 30 seconds. Until then there is navigator.install (computers, version 158 and up) or the steps in the browser's menu.
+let ask=null,igMode='',igTried=false,igBusy=false,igErr='';
+const igUA=navigator.userAgent,app=()=>matchMedia('(display-mode:standalone)').matches||!!navigator.standalone;
+const apple=/iPhone|iPad/.test(igUA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),macSafari=!apple&&/Macintosh/.test(igUA)&&/Version\/\d+.*Safari\//.test(igUA)&&!/Chrom|Edg|OPR/.test(igUA);
+const igKind=(()=>{if(/; wv\)|FBA[NV]|Instagram|Discord|Snapchat|Twitter|musical_ly|Bytedance|GSA\/|\bLine\//i.test(igUA)||apple&&!/Safari\//.test(igUA)&&!app())return'inapp';if(apple)return'ios';if(/Android/.test(igUA))return'android';if(macSafari)return'mac';return/Firefox\//.test(igUA)?'firefox':'pc'})();
+const igApart=()=>igKind!=='pc'&&igKind!=='android',igCan=()=>!!ask||'install'in navigator&&!igApart(),igHere={has:()=>{try{return localStorage.getItem('installed')==='1'}catch{return false}},set:v=>{try{v?localStorage.setItem('installed','1'):localStorage.removeItem('installed')}catch{}}};
+const igBtns=()=>{$('inst').hidden=app()||!(ask||igKind==='ios'||igKind==='mac'||igCan()&&!igHere.has())};
+// a home screen or Dock app from Safari starts out empty, even when the same person has cards in Safari
+const igFresh=()=>app()&&(apple||macSafari)&&loaded&&!!db?.many&&!MINE.cards.length&&!SY;
+const igShelf=()=>{const b=$('bring'),h=!igFresh();if(b.hidden!==h){b.hidden=h;requestAnimationFrame(shelfFit)}};
+new MutationObserver(()=>igShelf()).observe($('hint'),{childList:true,characterData:true,subtree:true});
+const igLink=()=>new URL('./?install',location.href).href,igCopy=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch{toast('Copying is blocked here. This is the link: '+t)}};
+
+/* small pictures of the buttons to look for */
+const igI={dots:(x,y,c)=>[-5,0,5].map(d=>`<circle cx="${x+d}" cy="${y}" r="1.7" fill="${c}"/>`).join(''),more:(x,y,c)=>[-5,0,5].map(d=>`<circle cx="${x}" cy="${y+d}" r="1.7" fill="${c}"/>`).join(''),
+  share:(x,y,c)=>`<path d="M${x-3.500} ${y-2}h-2.500v9.500h12v-9.500h-2.500M${x} ${y+3}v-11M${x-3.300} ${y-5}l3.300-3.300 3.300 3.300" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`,
+  plus:(x,y,c)=>`<rect x="${x-7}" y="${y-7}" width="14" height="14" rx="3.500" fill="none" stroke="${c}" stroke-width="1.6"/><path d="M${x-3.500} ${y}h7M${x} ${y-3.500}v7" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>`},igR='#d9302a',igG='#8b8b93';
+const igSvg=b=>`<svg viewBox="0 0 136 48" aria-hidden="true" font-family="system-ui,sans-serif" font-size="10.5" fill="#17181b">${b}</svg>`,igSpot=(x,y,r=13)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${igR}" stroke-width="2.2"/>`;
+const igP={
+  bar:(i,at='r')=>igSvg(`<rect x="28" y="13" width="76" height="22" rx="11" fill="#fff"/><rect x="46" y="22" width="40" height="4" rx="2" fill="#cfcfd6"/><path d="M15 19l-5 5 5 5" fill="none" stroke="${igG}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>${igSpot(120,24)}${igI[i](120,i==='share'?25:24,igR)}`),
+  tools:()=>igSvg(`<path d="M16 19l-5 5 5 5M40 19l5 5-5 5" fill="none" stroke="${igG}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>${igSpot(68,24)}${igI.share(68,25,igR)}<path d="M96 19c-3-1.500-5-1.500-7 0v11c2-1.500 4-1.500 7 0 3-1.500 5-1.500 7 0v-11c-2-1.500-4-1.500-7 0v11M117 21h8v9h-8zM120 21v-3h8v9h-3" fill="none" stroke="${igG}" stroke-width="1.5" stroke-linejoin="round"/>`),
+  row:(t,i)=>igSvg(`<rect x="6" y="9" width="124" height="30" rx="8" fill="#fff" stroke="${igR}" stroke-width="2.2"/><text x="${i?12:14}" y="27.500"${i?' font-size="9.6"':''}>${t}</text>${i?igI[i](118.500,i==='share'?25:24,'#17181b'):''}`),
+  toggle:()=>igSvg(`<text x="8" y="27.700">Open as Web App</text><rect x="101" y="15" width="29" height="18" rx="9" fill="#34c759"/><circle cx="121" cy="24" r="7.300" fill="#fff"/>`),
+  menu:(a,t)=>igSvg(`<rect x="0" y="0" width="136" height="15" fill="#dcdce2"/><text x="10" y="11" font-weight="700" font-size="9.500">${a}</text><rect x="8" y="18" width="104" height="25" rx="5" fill="#fff" stroke="${igR}" stroke-width="2.2"/><text x="16" y="34.300">${t}</text>`)};
+const igSteps=()=>{const v=+(/Version\/(\d+)/.exec(igUA)||[])[1]||0,pad=apple&&!/iPhone/.test(igUA),add=[[igP.row('Add to Home Screen','plus'),'Scroll down and tap <b>Add to Home Screen</b>.','Not there? Tap Edit Actions at the end of the list.'],[igP.toggle(),'Leave <b>Open as Web App</b> on, then tap <b>Add</b>.','']];
+  if(igKind==='ios'){if(/CriOS/.test(igUA))return[[igP.bar('share'),'Tap <b>Share</b>, beside the address.',''],...add];if(/FxiOS|EdgiOS|OPT\/|DuckDuckGo/.test(igUA))return[[igP.row('Share','share'),'Open the browser’s menu and tap <b>Share</b>.',''],...add];
+    if(pad)return[[igP.bar('share'),'Tap <b>Share</b>, near the address.','It may be under the three dots.'],...add];if(v>=26)return[[igP.bar('dots'),'Tap the <b>three dots</b> beside the address.','No dots? Go straight to Share.'],[igP.row('Share','share'),'Tap <b>Share</b>.',''],...add];return[[igP.tools(),'Tap <b>Share</b>, at the bottom of Safari.',''],...add]}
+  if(igKind==='android')return/Chrome\//.test(igUA)&&!/SamsungBrowser|OPR|EdgA/.test(igUA)?[[igP.bar('more'),'Tap the <b>three dots</b> at the top.',''],[igP.row('Add to Home screen'),'Tap <b>Add to Home screen</b>.','It may say Install app.'],[igP.row('Install'),'Tap <b>Install</b>.','']]:[[igP.bar('more'),'Open the browser’s <b>menu</b>.',''],[igP.row('Add to Home screen'),'Choose <b>Add to Home screen</b>.','It may say Install, or be under Add page to.']];
+  if(igKind==='mac')return[[igP.menu('File','Add to Dock…'),'In the menu bar, open <b>File</b> and choose <b>Add to Dock</b>.','This needs macOS Sonoma or newer.'],[igP.row('Add'),'Click <b>Add</b>.','']];
+  if(/Edg\//.test(igUA))return[[igP.bar('dots'),'Open the <b>three dots</b> at the top right.',''],[igP.row('Apps'),'Choose <b>More tools</b>, then <b>Apps</b>.',''],[igP.row('Install this site'),'Click <b>Install this site as an app</b>.','']];
+  return[[igP.bar('more'),'Open the <b>three dots</b> at the top right.',''],[igP.row('Save and share'),'Choose <b>Cast, save, and share</b>.',''],[igP.row('Install page as app'),'Click <b>Install page as app</b>.','']]};
+const igList=()=>{const o=el('ol',{className:'igs'});for(const[p,t,s]of igSteps()){const l=el('li');l.innerHTML=p+`<div>${t}${s?`<small>${s}</small>`:''}</div>`;o.append(l)}return o};
+
+/* the message */
+const igDone=()=>{igHere.set(true);igBtns();if($('ig').open)$('ig').close();toast(igKind==='android'?'Box card binder is on its way to your home screen. It can take a moment to appear.':'Box card binder is installed. Look for its icon with your other apps.')};
+async function igGo(b){b.disabled=true;try{if(ask){const a=ask;ask=null;await a.prompt();if((await a.userChoice)?.outcome==='accepted')return igDone()}else{await navigator.install();return igDone()}}catch(e){console.warn('install',e.name)}igTried=true;igBtns();paintIg()}
+const igP_=(t,c='')=>el('p',{className:c,textContent:t}),igB=(t,f,c='')=>{const b=el('button',{type:'button',textContent:t,className:c});b.onclick=()=>f(b);return b},igRow=(...k)=>el('div',{className:'row'},...k);
+const igStat=()=>{const s=document.getElementById('igst');if(s)s.textContent=syxMsg||'Getting your cards ready'};
+function paintIg(){const n=MINE.cards.length,box=$('igb'),old=box.querySelector('form input'),val=old?.value||'',ph=igKind==='ios'||igKind==='android'||igKind==='inapp';if(igMode==='join')return igJoin(box,val);
+  $('igh').textContent=ph?'Add to your home screen':igKind==='mac'?'Add to your Dock':'Install on this computer';$('igx').textContent='Not now';
+  const lead=el('div',{className:'igt'},el('img',{src:'icons/icon-192.png',alt:'',width:60,height:60}),el('div',{},el('h3',{textContent:'Box card binder'}),igP_('Gets its own icon and opens in its own window, even without a connection.','meta'))),k=[lead];if(ph)lead.querySelector('p').textContent='Gets its own icon and opens full screen, even without a connection.';
+  const copy=(t='Copy link')=>igB(t,()=>igCopy(igLink(),'Link copied.'));
+  if(igApart()&&n&&db?.many)k.push(igCards(n));
+  if(igKind==='inapp')k.push(igP_('This page is open inside another app, which cannot add it. Open it in your normal browser: look for Open in browser in this app’s menu, or copy the link and paste it there.'),igRow(copy()));
+  else if(igKind==='firefox')k.push(igP_('Firefox cannot do this on every computer. Open this link in Chrome or Edge instead, and an Install button shows up there.'),igRow(copy()));
+  else if(igCan()){k.push(igB('Install',igGo,'go big'));if(igTried){k.push(igP_('Or use the browser’s menu:','meta'),igList())}}
+  else{k.push(igList());if(igKind==='ios')k.push(igP_('Did you open this from Discord or another app? If a step is missing, copy the link and open it in Safari.','meta'),igRow(copy()));if(igKind==='android'||igKind==='pc')k.push(igP_('No such choice? It may be installed already, so look for its icon first.','meta'))}
+  if(igApart()&&!n&&(igKind==='ios'||igKind==='mac'))k.push(igP_('Start your binder in the new app. Cards added here in Safari stay in Safari.','meta'));
+  box.replaceChildren(...k)}
+
+/* cards from this browser, for the app that is about to start empty */
+function igCards(n){const c=n===1?'your card':`your ${n} cards`,m=el('section',{className:'igm'},el('h3',{textContent:`First, bring ${c} along`})),w=igKind==='ios'?'the home screen app':igKind==='mac'?'the Dock app':'the other browser',st=t=>{const p=igP_(t,'meta');p.id='igst';p.setAttribute('role','status');return p};
+  if(syxOther){m.append(igP_('The binder is also open in another tab. Close that one, then come back here.','meta'));return m}
+  if(igBusy){m.append(st(syxMsg||'Getting your cards ready'),igP_('Keep this page open until a code appears.'));return m}
+  if(syxCode?.until>Date.now()){m.append(igP_(igKind==='ios'||igKind==='mac'?`Add the app with the steps below and open it. Tap Bring my cards from Safari there, and type this code.`:'Open the binder in the other browser, then Customize, Sync between devices, I have a code. Type this one.'),el('span',{className:'code',textContent:syxCode.code}),igRow(igB('Copy code',()=>igCopy(syxCode.code,'Code copied. Paste it in the app.'))),igP_('It works once, for 10 minutes. You can get a new one here any time.','meta'));return m}
+  m.append(igP_(`${w[0].toUpperCase()+w.slice(1)} keeps its own cards and starts out empty. Yours stay here too. A code moves a copy over and keeps both the same from then on.`),igP_('For this, your cards and photos are kept on the link service. Nobody else sees them in the app, only the devices you link.','meta'));if(igErr)m.append(igP_(igErr,'bad'));m.append(igRow(igB(igErr?'Try again':'Get a code',igGet,'go')));return m}
+async function igGet(){igErr='';igBusy=true;paintIg();const t=Date.now(),nap=ms=>new Promise(r=>setTimeout(r,ms));
+  try{if(!SY){const a=await service('POST','/api/sync');await startNotes(a.id,a.key,true)}
+    for(;;){await syncNow();while(syxBusy)await nap(200);if(!SY)throw new Error('Syncing was turned off. Try again.');if(syxBad)throw new Error(syxMsg);if(syxAt>=t&&Object.values(SY.r).every(r=>r.h===r.s))break;await nap(1500)} // the code comes last: iPhones pause this page as soon as someone leaves it
+    await syPair();setTimeout(()=>$('ig').open&&paintIg(),syxCode.until-Date.now()+600)}
+  catch(e){igErr=e.message}finally{igBusy=false;if($('ig').open)paintIg()}}
+function igJoin(box,val){$('igh').textContent='Bring your cards over';$('igx').textContent='Close';const I=el('input',{maxLength:12,autocomplete:'off',spellcheck:false,placeholder:'ABCD-EFGH',value:val,disabled:igBusy}),go=el('button',{className:'go',textContent:'Link',disabled:igBusy}),f=el('form',{},I,go);I.setAttribute('aria-label','Code from Safari');I.setAttribute('autocapitalize','characters');
+  f.onsubmit=async e=>{e.preventDefault();if(igBusy)return;const c=tidyCode(I.value);if(c.length!==8){igErr='The code has 8 letters and numbers.';return paintIg()}igErr='';igBusy=true;paintIg();let done=false;try{done=await syJoin(c);if(!done)igErr=syxMsg||'That did not work. Try again.'}catch(x){igErr=x.message}igBusy=false;if(done){$('ig').close();render();toast('Your cards are here. Both binders stay the same from now on.')}else if($('ig').open)paintIg()};
+  const k=[igP_('This app keeps its own cards, apart from Safari’s. Yours are still in Safari.'),igP_('Open the binder in Safari, tap Install app at the bottom, then Get a code. Type the code here.')],m=el('section',{className:'igm'},f);if(igBusy){const p=igP_(syxMsg||'Linking','meta');p.id='igst';p.setAttribute('role','status');m.append(p)}if(igErr){const p=igP_(igErr,'bad');p.setAttribute('role','alert');m.append(p)}box.replaceChildren(...k,m);if(!igBusy)I.focus({preventScroll:true})}
+const igOpen=(mode='')=>{igMode=mode;igErr='';if(document.querySelector('dialog[open]'))return;paintIg();$('ig').showModal();$('ig').scrollTop=0;if(!mode)$('ig').focus();if(mode)$('igb').querySelector('input')?.focus()};
+$('inst').onclick=()=>igCan()&&ask?igGo($('inst')).then(()=>{$('inst').disabled=false;if(igTried&&!app()&&!igHere.has())igOpen()}):igOpen();$('bring').onclick=()=>igOpen('join');$('igl').onclick=()=>igCopy(igLink(),'Install link copied. Send it to anyone.');$('igx').onclick=()=>$('ig').close();
+const igAsked=/[?&]install\b/.test(location.search),igTidy=()=>{if(/[?&]install\b/.test(location.search))history.replaceState(history.state,'',location.pathname+location.hash)};
+$('ig').addEventListener('close',igTidy); // the address keeps ?install while the message is up, so opening the page in another browser shows it there too
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;igHere.set(false);igBtns();if($('ig').open&&!igMode)paintIg()});addEventListener('appinstalled',()=>{ask=null;if(igHere.has()&&!$('ig').open)return;igDone()});matchMedia('(display-mode:standalone)').addEventListener?.('change',igBtns);igBtns();
+if(igAsked){if(app()){igTidy();toast('This is the installed app already.')}else setTimeout(()=>routing.then(()=>{igOpen();const t=setInterval(()=>{if(!$('ig').open)return clearInterval(t);if(loaded&&MINE.assets){clearInterval(t);if(!igBusy)paintIg()}},200)}))}
 
 /* ---------- storage ---------- */
 render();
